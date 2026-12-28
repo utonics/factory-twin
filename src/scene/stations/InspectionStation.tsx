@@ -66,20 +66,14 @@ function drawScreen(ctx: CanvasRenderingContext2D, st: StationState): void {
 function createInspection(source: Object3D) {
   const model = instantiateModel(source, ['ScreenMat'])
   const pusher = model.node('Pusher')
-  // 링 조명과 판정등은 GLB에서 재질이 같으므로 나눈다(판정 색이 링 조명에 번지지 않게)
-  const lampMesh = model.node('Lamp') as Mesh
-  const lamp = (lampMesh.material as MeshStandardMaterial).clone()
-  lampMesh.material = lamp
   return {
     root: model.root,
-    dispose: () => {
-      model.dispose()
-      lamp.dispose()
-    },
+    dispose: model.dispose,
     pusher,
     pusherHome: pusher.position.z,
     ring: model.material<MeshStandardMaterial>('Ring'),
-    lamp,
+    // 판정 색이 링 조명에 번지지 않게 나눈다
+    lamp: model.ownMaterial<MeshStandardMaterial>('Lamp'),
     screen: model.material<MeshStandardMaterial>('Screen'),
   }
 }

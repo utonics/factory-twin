@@ -52,3 +52,14 @@ d.rounded_rectangle((520, 776, 1016, 1016), 20, fill=YELLOW, outline=INK, width=
 d.text((768, 868), '끼임 주의', font=font(104), fill=INK, anchor='mm')
 d.text((768, 966), '도어를 열면 정지합니다', font=font(40), fill=INK, anchor='mm')
 im.save(OUT / 'station_decals.png')
+
+# AGV 라벨: 위 절반 [AGV + 적재 하중], 아래 절반 경고 줄무늬
+im = Image.new('RGBA', (W, W // 2), (0, 0, 0, 0))
+d = ImageDraw.Draw(im)
+d.text((250, 128), 'AGV', font=font(210), fill=INK, anchor='mm')
+d.text((740, 85), '적재 하중 1,000 kg', font=font(54), fill=INK, anchor='mm')
+d.text((740, 170), '이동 중 접근 금지', font=font(54), fill=INK, anchor='mm')
+d.rectangle((0, 256, W, 512), fill=YELLOW)
+for x in range(-256, W, 256):
+    d.polygon([(x, 512), (x + 128, 512), (x + 384, 256), (x + 256, 256)], fill=INK)
+im.save(OUT / 'agv_decals.png')

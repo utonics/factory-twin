@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, Object3D, type InstancedMesh } from 'three'
 import { simulation } from '../runtime'
 import { createRng } from '../sim/random'
+import { PALLET_HEIGHT, useCargoModel } from './cargoModel'
 import { Selectable } from './Selectable'
 import { StaticInstances, type InstanceTransform } from './StaticInstances'
 import { COLORS } from './theme'
@@ -47,12 +48,11 @@ function buildRacks(): RackParts {
 
 /** 자재창고 랙(인스턴싱). 랙에 보이는 팔레트 수가 실제 원자재 재고를 따라간다. */
 export function Warehouse() {
+  const cargo = useCargoModel()
   const parts = useMemo(buildRacks, [])
   const geometries = useMemo(
     () => ({
       upright: new BoxGeometry(0.1, HEIGHT, 0.1),
-      pallet: new BoxGeometry(1.1, 0.14, 1.1),
-      load: new BoxGeometry(1.0, 1.0, 1.0),
     }),
     [],
   )
@@ -76,10 +76,10 @@ export function Warehouse() {
       uprights.current!.setMatrixAt(i, dummy.matrix)
     })
     parts.loads.forEach(([x, y, z], i) => {
-      dummy.position.set(x, y + 0.07, z)
+      dummy.position.set(x, y, z)
       dummy.updateMatrix()
       pallets.current!.setMatrixAt(i, dummy.matrix)
-      dummy.position.set(x, y + 0.14 + 0.5, z)
+      dummy.position.set(x, y + PALLET_HEIGHT, z)
       dummy.updateMatrix()
       loads.current!.setMatrixAt(i, dummy.matrix)
     })
@@ -96,12 +96,8 @@ export function Warehouse() {
         <boxGeometry args={[0.08, 0.12, parts.beamLength]} />
         <meshStandardMaterial color="#f08c1a" />
       </StaticInstances>
-      <instancedMesh ref={pallets} args={[geometries.pallet, undefined, parts.loads.length]} castShadow>
-        <meshStandardMaterial color={COLORS.pallet} />
-      </instancedMesh>
-      <instancedMesh ref={loads} args={[geometries.load, undefined, parts.loads.length]} castShadow receiveShadow>
-        <meshStandardMaterial color={COLORS.rawPart} />
-      </instancedMesh>
+      <instancedMesh ref={pallets} args={[cargo.pallet, cargo.material, parts.loads.length]} castShadow receiveShadow />
+      <instancedMesh ref={loads} args={[cargo.toteStack, cargo.material, parts.loads.length]} castShadow receiveShadow />
       {/* 출고장 바닥 표시 */}
       <mesh position={[pickup.x, 0.02, pickup.z]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.8, 1.8]} />

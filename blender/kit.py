@@ -122,6 +122,35 @@ YELLOW = material('Yellow', (0.72, 0.40, 0.010), 0, 0.40, wear=0.4)
 GREEN = material('Green', (0.02, 0.32, 0.08), 0, 0.35, grime=0.05)
 
 
+def wood(name, along):
+    """목재. along 축(웹 x 또는 z) 방향으로 결이 흐르고 판재마다 색이 조금씩 다르다."""
+    m = material(name, (0.40, 0.255, 0.135), 0, 0.78, grime=0.45)
+    nt = m.node_tree
+    n, l = nt.nodes, nt.links
+    bsdf = n['Principled BSDF']
+    base = bsdf.inputs['Base Color'].links[0].from_socket
+    geo = n.new('ShaderNodeNewGeometry')
+    for scale, detail, low, high in ((90, 3, 0.62, 1.12), (9, 1, 0.70, 1.22)):
+        mp = n.new('ShaderNodeMapping')
+        mp.inputs['Scale'].default_value = (0.03, 1, 1) if along == 'x' else (1, 0.03, 1)
+        l.new(geo.outputs['Position'], mp.inputs['Vector'])
+        t = n.new('ShaderNodeTexNoise')
+        t.inputs['Scale'].default_value = scale
+        t.inputs['Detail'].default_value = detail
+        l.new(mp.outputs[0], t.inputs['Vector'])
+        r = n.new('ShaderNodeMapRange')
+        r.inputs['From Min'].default_value, r.inputs['From Max'].default_value = 0.3, 0.7
+        r.inputs['To Min'].default_value, r.inputs['To Max'].default_value = low, high
+        l.new(t.outputs['Factor'], r.inputs['Value'])
+        s = n.new('ShaderNodeVectorMath')
+        s.operation = 'SCALE'
+        l.new(base, s.inputs[0])
+        l.new(r.outputs[0], s.inputs['Scale'])
+        base = s.outputs[0]
+    l.new(base, bsdf.inputs['Base Color'])
+    return m
+
+
 def simple(name, color, rough, emission=0.0, alpha=1.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -236,6 +265,11 @@ def plate(z0, z1, outline, mat, group='Body', bevel=0.008):
     return _extrude(verts, n, mat, group, bevel)
 
 
+def slab(y0, y1, outline, mat, group='Body', bevel=0.008):
+    """(x, z) 윤곽을 위로 밀어낸 판"""
+    return _extrude([P(x, y, z) for y in (y0, y1) for x, z in outline], len(outline), mat, group, bevel)
+
+
 def taper(a, b, ra, rb, steps=12):
     """크기가 다른 두 원을 감싸는 윤곽(로봇 팔·링크 모양)"""
     d = Vector((b[0] - a[0], b[1] - a[1]))
@@ -274,6 +308,7 @@ def decal(name, file):
 
 DECAL = decal('Decal', 'cnc_decals.png')
 STATION_DECAL = decal('StationDecal', 'station_decals.png')
+AGV_DECAL = decal('AgvDecal', 'agv_decals.png')
 
 
 def label(x, y, w, h, z, uv, group='Decal', mat=DECAL):
@@ -306,7 +341,7 @@ def finish(file_name, root_name, origins, parents=None, size=2048, spread=0.0, v
             p = P(*origins[name])
             o.data.transform(Matrix.Translation(-p))
             o.location = p
-        if not any(m in (GLASS, SMOKE, SCREEN, DECAL, STATION_DECAL, CURTAIN) for m in o.data.materials):
+        if not any(m in (GLASS, SMOKE, SCREEN, DECAL, STATION_DECAL, AGV_DECAL, CURTAIN) for m in o.data.materials):
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
             wn = o.modifiers.new('wn', 'WEIGHTED_NORMAL')
             wn.keep_sharp = True

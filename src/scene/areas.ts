@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { factoryLayout } from '../data/factoryLayout'
 
-export type AreaId = 'all' | 'warehouse' | 'L1' | 'L2' | 'shipping' | 'charging' | 'cnc' | 'robot' | 'inspection' | 'packaging'
+export type AreaId = 'all' | 'warehouse' | 'L1' | 'L2' | 'shipping' | 'charging' | 'cnc' | 'robot' | 'inspection' | 'packaging' | 'input'
 
 interface Area {
   id: AreaId
@@ -36,6 +36,7 @@ export const AREAS: Area[] = [
   { id: 'robot', label: '용접 로봇 근접', target: [robot.x + 1, 0, line('L2').z - 2], distance: 13, direction: [-0.5, 0.5, 1] },
   { id: 'inspection', label: '비전 검사기 근접', target: [inspection.x + 0.7, 0, line('L2').z - 2], distance: 11, direction: [0.42, 0.42, 1] },
   { id: 'packaging', label: '포장기 근접', target: [packaging.x + 0.7, 0, line('L2').z - 3], distance: 12.5, direction: [-0.42, 0.46, 1] },
+  { id: 'input', label: '자재 투입구 근접', target: [line('L2').xStart - 2.5, 0, line('L2').z - 2.5], distance: 13, direction: [-0.4, 0.42, 1] },
 ]
 
 /** 기본 시점의 카메라 방향(시점 중심 → 카메라) */

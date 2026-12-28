@@ -1,16 +1,16 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, Object3D, type InstancedMesh } from 'three'
+import { useMemo, useRef } from 'react'
+import { Object3D, type InstancedMesh } from 'three'
 import type { CargoKind } from '../domain/types'
 import { simulation } from '../runtime'
 import { AGV_DECK_Y, AGV_LIFT_STROKE, displayedCargo, liftAmount } from './agvVisual'
 import { CARTON_HEIGHT, CARTON_WIDTH, useCarton } from './carton'
-import { COLORS } from './theme'
+import { PALLET_HEIGHT, TOTE_SIZE, useCargoModel } from './cargoModel'
 
 const PALLET_CAPACITY = 64
 const BOX_CAPACITY = PALLET_CAPACITY * 8
-const PALLET_H = 0.14
-const BOX = 0.46
+/** 팔레트 위 상자 한 칸의 크기(원자재 상자 모델과 같다) */
+const BOX = TOTE_SIZE
 
 interface PalletInstance {
   x: number
@@ -72,13 +72,12 @@ function collectPallets(pool: PalletInstance[]): number {
 
 export function Cargo() {
   const carton = useCarton()
+  const cargo = useCargoModel()
   const pallets = useRef<InstancedMesh>(null)
   const rawBoxes = useRef<InstancedMesh>(null)
   const finishedBoxes = useRef<InstancedMesh>(null)
   const dummy = useMemo(() => new Object3D(), [])
   const pool = useMemo<PalletInstance[]>(() => [], [])
-  const geometries = useMemo(() => ({ pallet: new BoxGeometry(1.1, PALLET_H, 1.1), box: new BoxGeometry(BOX, BOX, BOX) }), [])
-  useEffect(() => () => Object.values(geometries).forEach((g) => g.dispose()), [geometries])
 
   useFrame(() => {
     if (!pallets.current || !rawBoxes.current || !finishedBoxes.current) return
@@ -88,7 +87,7 @@ export function Cargo() {
     let fin = 0
     for (let k = 0; k < count; k++) {
       const pallet = pool[k]
-      dummy.position.set(pallet.x, pallet.y + PALLET_H / 2, pallet.z)
+      dummy.position.set(pallet.x, pallet.y, pallet.z)
       dummy.rotation.set(0, pallet.rotY, 0)
       dummy.updateMatrix()
       pallets.current.setMatrixAt(p++, dummy.matrix)
@@ -98,12 +97,15 @@ export function Cargo() {
         const layer = Math.floor(u / 4)
         const lx = (u % 2 === 0 ? -1 : 1) * 0.27
         const lz = (u % 4 < 2 ? -1 : 1) * 0.27
-        dummy.position.set(pallet.x + lx * cos + lz * sin, pallet.y + PALLET_H + BOX / 2 + layer * BOX, pallet.z - lx * sin + lz * cos)
-        if (pallet.kind === 'finished') dummy.scale.set(BOX / CARTON_WIDTH, BOX / CARTON_HEIGHT, BOX / CARTON_WIDTH)
+        const finished = pallet.kind === 'finished'
+        // 포장 박스는 원점이 중심, 원자재 상자는 바닥이다
+        const y = pallet.y + PALLET_HEIGHT + layer * BOX + (finished ? BOX / 2 : 0)
+        dummy.position.set(pallet.x + lx * cos + lz * sin, y, pallet.z - lx * sin + lz * cos)
+        if (finished) dummy.scale.set(BOX / CARTON_WIDTH, BOX / CARTON_HEIGHT, BOX / CARTON_WIDTH)
         dummy.updateMatrix()
         dummy.scale.setScalar(1)
-        if (pallet.kind === 'raw' && raw < BOX_CAPACITY) rawBoxes.current.setMatrixAt(raw++, dummy.matrix)
-        if (pallet.kind === 'finished' && fin < BOX_CAPACITY) finishedBoxes.current.setMatrixAt(fin++, dummy.matrix)
+        if (!finished && raw < BOX_CAPACITY) rawBoxes.current.setMatrixAt(raw++, dummy.matrix)
+        if (finished && fin < BOX_CAPACITY) finishedBoxes.current.setMatrixAt(fin++, dummy.matrix)
       }
     }
     pallets.current.count = p
@@ -116,12 +118,8 @@ export function Cargo() {
 
   return (
     <>
-      <instancedMesh ref={pallets} args={[geometries.pallet, undefined, PALLET_CAPACITY]} castShadow receiveShadow frustumCulled={false}>
-        <meshStandardMaterial color={COLORS.pallet} />
-      </instancedMesh>
-      <instancedMesh ref={rawBoxes} args={[geometries.box, undefined, BOX_CAPACITY]} castShadow frustumCulled={false}>
-        <meshStandardMaterial color={COLORS.rawPart} />
-      </instancedMesh>
+      <instancedMesh ref={pallets} args={[cargo.pallet, cargo.material, PALLET_CAPACITY]} castShadow receiveShadow frustumCulled={false} />
+      <instancedMesh ref={rawBoxes} args={[cargo.tote, cargo.material, BOX_CAPACITY]} castShadow receiveShadow frustumCulled={false} />
       <instancedMesh ref={finishedBoxes} args={[carton.geometry, carton.material, BOX_CAPACITY]} castShadow receiveShadow frustumCulled={false} />
     </>
   )

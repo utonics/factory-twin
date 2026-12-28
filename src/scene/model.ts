@@ -8,6 +8,8 @@ export interface ModelInstance {
   node: (name: string) => Object3D
   /** 해당 노드의 재질(이 설비만 쓰는 복제본) */
   material: <T extends Material>(name: string) => T
+  /** 같은 재질을 쓰는 다른 노드와 따로 색을 바꿀 수 있도록 노드 전용 재질로 나눈다 */
+  ownMaterial: <T extends Material>(name: string) => T
   dispose: () => void
 }
 
@@ -38,10 +40,21 @@ export function instantiateModel(source: Object3D, noShadow: string[] = []): Mod
     if (!found) throw new Error(`3D 모델에 '${name}' 노드가 없습니다`)
     return found
   }
+  const own: Material[] = []
   return {
     root,
     node,
     material: <T extends Material>(name: string) => (node(name) as Mesh).material as T,
-    dispose: () => materials.forEach((m) => m.dispose()),
+    ownMaterial: <T extends Material>(name: string) => {
+      const mesh = node(name) as Mesh
+      const material = (mesh.material as Material).clone()
+      mesh.material = material
+      own.push(material)
+      return material as T
+    },
+    dispose: () => {
+      materials.forEach((m) => m.dispose())
+      own.forEach((m) => m.dispose())
+    },
   }
 }

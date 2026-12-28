@@ -14,7 +14,6 @@ export const COLORS = {
   belt: '#26292d',
   white: '#dfe2e3',
   glass: '#bcd3ff',
-  pallet: '#a47c4e',
   rawPart: '#7d858c',
   machined: '#d2d6d9',
   welded: '#7f93a8',
