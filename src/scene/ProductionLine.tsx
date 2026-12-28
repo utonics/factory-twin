@@ -1,4 +1,4 @@
-import type { LineSpec, StationSpec } from '../domain/types'
+import type { LineSpec, StationKind, StationSpec } from '../domain/types'
 import { simulation } from '../runtime'
 import { matchesStationFilter } from '../store/filters'
 import { useFactoryStore } from '../store/useFactoryStore'
@@ -12,9 +12,13 @@ import { PackagingMachine } from './stations/PackagingMachine'
 import { RobotCell } from './stations/RobotCell'
 import { StackLight } from './stations/StackLight'
 
-const STATION_LIGHT: [number, number, number] = [1.3, 0, -1.15]
-/** CNC는 지붕 위에 세운다 */
-const CNC_LIGHT: [number, number, number] = [1.3, 0.95, -0.3]
+/** 표시등 위치. 지붕이 있는 설비는 지붕 위에 짧은 기둥(mast)으로 세운다 */
+const STATION_LIGHT: Record<StationKind, { position: [number, number, number]; mast?: number }> = {
+  cnc: { position: [1.3, 0.95, -0.3], mast: 0.26 },
+  robot: { position: [1.3, 0, -1.15] },
+  inspection: { position: [0.72, 0.8, -0.3], mast: 0.26 },
+  packaging: { position: [1.25, 1.19, 0.06], mast: 0.26 },
+}
 
 function StationModel({ spec }: { spec: StationSpec }) {
   switch (spec.kind) {
@@ -43,7 +47,7 @@ export function ProductionLine({ line }: { line: LineSpec }) {
         <Selectable key={spec.id} id={spec.id} position={[spec.x, 0, 0]}>
           <Dimmable isDimmed={() => isStationDimmed(spec.id)}>
             <StationModel spec={spec} />
-            <StackLight stationId={spec.id} {...(spec.kind === 'cnc' ? { position: CNC_LIGHT, mast: 0.26 } : { position: STATION_LIGHT })} />
+            <StackLight stationId={spec.id} {...STATION_LIGHT[spec.kind]} />
           </Dimmable>
         </Selectable>
       ))}

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { factoryLayout } from '../data/factoryLayout'
 
-export type AreaId = 'all' | 'warehouse' | 'L1' | 'L2' | 'shipping' | 'charging' | 'cnc' | 'robot'
+export type AreaId = 'all' | 'warehouse' | 'L1' | 'L2' | 'shipping' | 'charging' | 'cnc' | 'robot' | 'inspection' | 'packaging'
 
 interface Area {
   id: AreaId
@@ -18,6 +18,8 @@ const chargingX = charging.bays.reduce((sum, b) => sum + b.x, 0) / charging.bays
 const wh = factoryLayout.warehouse
 const line = (id: string) => factoryLayout.lines.find((l) => l.id === id)!
 const robot = line('L2').stations.find((s) => s.kind === 'robot')!
+const inspection = line('L2').stations.find((s) => s.kind === 'inspection')!
+const packaging = line('L2').stations.find((s) => s.kind === 'packaging')!
 const cnc = line('L2').stations.find((s) => s.kind === 'cnc')!
 
 /** 상단 바 구역 선택 목록. 카메라는 기본 시점과 같은 방향에서 구역 중심을 바라본다. */
@@ -32,6 +34,8 @@ export const AREAS: Area[] = [
   // 설비를 눈높이에 가깝게 보는 근접 시점
   { id: 'cnc', label: 'CNC 가공기 근접', target: [cnc.x + 1, 0, line('L2').z - 2.4], distance: 12, direction: [0.36, 0.46, 1] },
   { id: 'robot', label: '용접 로봇 근접', target: [robot.x + 1, 0, line('L2').z - 2], distance: 13, direction: [-0.5, 0.5, 1] },
+  { id: 'inspection', label: '비전 검사기 근접', target: [inspection.x + 0.7, 0, line('L2').z - 2], distance: 11, direction: [0.42, 0.42, 1] },
+  { id: 'packaging', label: '포장기 근접', target: [packaging.x + 0.7, 0, line('L2').z - 3], distance: 12.5, direction: [-0.42, 0.46, 1] },
 ]
 
 /** 기본 시점의 카메라 방향(시점 중심 → 카메라) */

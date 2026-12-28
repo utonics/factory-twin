@@ -1,13 +1,13 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { CanvasTexture, Color, SRGBColorSpace, type MeshStandardMaterial, type Object3D } from 'three'
-import type { StationSpec, StationStatus } from '../../domain/types'
+import { Color, type MeshStandardMaterial, type Object3D } from 'three'
+import type { StationSpec, StationState } from '../../domain/types'
 import { simulation } from '../../runtime'
-import { STATION_STATUS_LABEL } from '../../ui/labels'
 import { HitBox } from '../HitBox'
 import { instantiateModel } from '../model'
-import { sceneDelta, STATION_STATUS_COLOR } from '../theme'
+import { sceneDelta } from '../theme'
+import { createStationScreen, drawProgress, SCREEN_DIM, SCREEN_INK } from './screen'
 
 // 모델은 blender/cnc.py가 생성한다. 움직이는 부품은 노드 이름으로 찾는다.
 const MODEL_URL = '/models/cnc.glb'
@@ -15,7 +15,6 @@ const MODEL_URL = '/models/cnc.glb'
 const DOOR_TRAVEL = 0.66
 /** 스핀들 하강량(공구 끝이 공작물에 닿는 깊이) */
 const CUT_STROKE = 0.17
-const SCREEN_INTERVAL = 0.25
 
 useGLTF.preload(MODEL_URL, false)
 
@@ -27,60 +26,31 @@ function doorOpenAmount(status: string, progress: number): number {
   return 0
 }
 
-/** 조작반 화면: 실제 설비 상태를 그린다 */
-function createScreen(name: string) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 394
-  const ctx = canvas.getContext('2d')!
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  texture.flipY = false // glTF UV 기준
-  texture.anisotropy = 8
-  const draw = (status: StationStatus, progress: number) => {
-    const running = status === 'processing'
-    ctx.fillStyle = '#0a1722'
-    ctx.fillRect(0, 0, 512, 394)
-    ctx.fillStyle = '#17344c'
-    ctx.fillRect(0, 0, 512, 58)
-    ctx.fillStyle = '#e6f1f8'
-    ctx.font = 'bold 28px sans-serif'
-    ctx.fillText(name, 18, 39)
-    ctx.fillStyle = STATION_STATUS_COLOR[status]
-    ctx.fillRect(362, 11, 136, 36)
-    ctx.fillStyle = '#fff'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 24px sans-serif'
-    ctx.fillText(STATION_STATUS_LABEL[status], 430, 38, 126)
-    ctx.textAlign = 'left'
-    ctx.font = '30px monospace'
-    const cut = running ? progress : 0
-    const rows = [
-      ['X', Math.sin(cut * 40) * 150],
-      ['Y', Math.cos(cut * 40) * 120],
-      ['Z', running ? -170 : 0],
-    ] as const
-    rows.forEach(([axis, value], i) => {
-      ctx.fillStyle = '#6fd3ff'
-      ctx.fillText(axis, 24, 112 + i * 48)
-      ctx.fillStyle = '#e6f1f8'
-      ctx.fillText(value.toFixed(3).padStart(9), 60, 112 + i * 48)
-    })
-    ctx.fillStyle = '#8fb0c4'
-    ctx.font = '22px monospace'
-    ctx.fillText('G01 X Y F1200', 292, 108)
-    ctx.fillText(running ? 'M03 S8000' : 'M05', 292, 146)
-    ctx.fillText('T07', 292, 184)
-    ctx.fillStyle = '#17344c'
-    ctx.fillRect(24, 262, 464, 26)
-    ctx.fillStyle = '#2fb6ff'
-    ctx.fillRect(24, 262, 464 * cut, 26)
-    ctx.fillStyle = '#e6f1f8'
-    ctx.font = 'bold 34px sans-serif'
-    ctx.fillText(`${Math.round(cut * 100)}%`, 24, 346)
-    texture.needsUpdate = true
-  }
-  return { texture, draw }
+/** 조작반 화면: 실제 설비 상태를 그린다(좌표와 G코드는 연출용) */
+function drawScreen(ctx: CanvasRenderingContext2D, st: StationState): void {
+  const running = st.status === 'processing'
+  const cut = running ? st.progress : 0
+  ctx.font = '30px monospace'
+  const rows = [
+    ['X', Math.sin(cut * 40) * 150],
+    ['Y', Math.cos(cut * 40) * 120],
+    ['Z', running ? -170 : 0],
+  ] as const
+  rows.forEach(([axis, value], i) => {
+    ctx.fillStyle = '#6fd3ff'
+    ctx.fillText(axis, 24, 112 + i * 48)
+    ctx.fillStyle = SCREEN_INK
+    ctx.fillText(value.toFixed(3).padStart(9), 60, 112 + i * 48)
+  })
+  ctx.fillStyle = SCREEN_DIM
+  ctx.font = '22px monospace'
+  ctx.fillText('G01 X Y F1200', 292, 108)
+  ctx.fillText(running ? 'M03 S8000' : 'M05', 292, 146)
+  ctx.fillText('T07', 292, 184)
+  drawProgress(ctx, 24, 262, 464, cut)
+  ctx.fillStyle = SCREEN_INK
+  ctx.font = 'bold 34px sans-serif'
+  ctx.fillText(`${Math.round(cut * 100)}%`, 24, 346)
 }
 
 function createCnc(source: Object3D) {
@@ -103,19 +73,11 @@ const LIGHT_DOWN = new Color('#ff5a48')
 export function CncMachine({ spec }: { spec: StationSpec }) {
   const { scene } = useGLTF(MODEL_URL, false)
   const model = useMemo(() => createCnc(scene), [scene])
-  const screen = useMemo(() => createScreen(spec.id), [spec.id])
+  const screen = useMemo(() => createStationScreen(model.screen, 394, drawScreen), [model])
   const spindleHome = useMemo(() => model.spindle.position.clone(), [model])
-  const screenAge = useMemo(() => ({ value: Infinity }), [])
 
-  useEffect(() => {
-    model.screen.color.set('#000000')
-    model.screen.emissive.set('#ffffff')
-    model.screen.emissiveMap = screen.texture
-    model.screen.emissiveIntensity = 0.9
-    model.screen.needsUpdate = true
-  }, [model, screen])
   useEffect(() => () => model.dispose(), [model])
-  useEffect(() => () => screen.texture.dispose(), [screen])
+  useEffect(() => () => screen.dispose(), [screen])
 
   useFrame((_, delta) => {
     const st = simulation.state.stations[spec.id]
@@ -138,11 +100,7 @@ export function CncMachine({ spec }: { spec: StationSpec }) {
     const intensity = down ? 1.5 : running ? 5 : 2
     model.light.emissiveIntensity += (intensity - model.light.emissiveIntensity) * Math.min(1, delta * 4)
 
-    screenAge.value += delta
-    if (screenAge.value >= SCREEN_INTERVAL) {
-      screenAge.value = 0
-      screen.draw(st.status, st.progress)
-    }
+    screen.update(delta, st)
   })
 
   return (

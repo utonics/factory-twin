@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, CylinderGeometry, Object3D, type BufferGeometry, type InstancedMesh } from 'three'
+import { CylinderGeometry, Object3D, type BufferGeometry, type InstancedMesh } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { ItemStage, LineSpec } from '../domain/types'
 import { simulation } from '../runtime'
-import { REJECT_BIN_OFFSET } from './stations/InspectionStation'
+import { CARTON_HEIGHT, useCarton } from './carton'
+import { REJECT_BIN_OFFSET, REJECT_SLIDE_TIME } from './stations/InspectionStation'
 import { BELT_Y, COLORS } from './theme'
 
 const CAPACITY = 160
@@ -13,20 +14,22 @@ interface Visual {
   key: string
   stages: ItemStage[]
   height: number
-  color: string
+  /** 생략하면 박스 모델의 재질을 쓴다 */
+  color?: string
   geometry: BufferGeometry
 }
 
 /** 컨베이어 위 제품. 공정 단계마다 형상이 바뀌며, 단계별로 InstancedMesh 하나씩 그린다. */
 export function Products() {
+  const carton = useCarton()
   const visuals = useMemo<Visual[]>(
     () => [
       { key: 'raw', stages: ['raw'], height: 0.36, color: COLORS.rawPart, geometry: new RoundedBoxGeometry(0.62, 0.36, 0.62, 3, 0.035) },
       { key: 'machined', stages: ['machined'], height: 0.46, color: COLORS.machined, geometry: new CylinderGeometry(0.3, 0.3, 0.46, 48) },
       { key: 'welded', stages: ['welded', 'inspected'], height: 0.5, color: COLORS.welded, geometry: new CylinderGeometry(0.3, 0.34, 0.5, 48) },
-      { key: 'packed', stages: ['packed'], height: 0.62, color: COLORS.cardboard, geometry: new BoxGeometry(0.78, 0.62, 0.78) },
+      { key: 'packed', stages: ['packed'], height: CARTON_HEIGHT, geometry: carton.geometry },
     ],
-    [],
+    [carton.geometry],
   )
   useEffect(() => () => visuals.forEach((v) => v.geometry.dispose()), [visuals])
   // 단계 → 형상 인덱스, 형상별 개수(프레임마다 재사용)
@@ -65,14 +68,16 @@ export function Products() {
       if (item.location.type === 'reject') {
         // 옆으로 밀려나 배출함에 떨어지는 연출
         const t = item.location.elapsed
-        const slide = Math.min(1, t / 0.6)
-        const fall = Math.max(0, t - 0.6)
+        const slide = Math.min(1, t / REJECT_SLIDE_TIME)
+        const fall = Math.max(0, t - REJECT_SLIDE_TIME)
         dummy.position.set(
           item.x + (rejectXByLine[item.lineId] - item.x) * slide,
-          Math.max(0.35, BELT_Y + h / 2 + 0.1 * Math.sin(slide * Math.PI) - 4.9 * fall * fall),
+          Math.max(0.42, BELT_Y + h / 2 + 0.1 * Math.sin(slide * Math.PI) - 4.9 * fall * fall),
           line.z + REJECT_BIN_OFFSET.z * slide,
         )
-        dummy.rotation.set(slide * 0.6, 0, slide * 0.4)
+        // 배출대를 벗어날 무렵부터 기운다
+        const tilt = Math.max(0, (slide - 0.6) / 0.4)
+        dummy.rotation.set(tilt * 0.6, 0, tilt * 0.4)
       } else {
         dummy.position.set(item.x, BELT_Y + h / 2, line.z)
       }
@@ -99,7 +104,11 @@ export function Products() {
           castShadow
           frustumCulled={false}
         >
-          <meshStandardMaterial color={v.color} metalness={v.key === 'machined' ? 0.6 : 0.1} roughness={0.45} />
+          {v.color ? (
+            <meshStandardMaterial color={v.color} metalness={v.key === 'machined' ? 0.6 : 0.1} roughness={0.45} />
+          ) : (
+            <primitive object={carton.material} attach="material" />
+          )}
         </instancedMesh>
       ))}
     </>

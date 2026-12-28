@@ -27,7 +27,7 @@ npm run build      # 타입 체크 + 프로덕션 빌드
 
 ## 화면 기능
 
-- 상단 바 구역 선택(전체·자재창고·1라인·2라인·출하장·AGV 충전소·CNC 근접·용접 로봇 근접): 카메라가 해당 구역으로 부드럽게 이동
+- 상단 바 구역 선택(전체·자재창고·1라인·2라인·출하장·AGV 충전소·CNC 근접·용접 로봇 근접·비전 검사기 근접·포장기 근접): 카메라가 해당 구역으로 부드럽게 이동
 - KPI: 생산 완료, OEE, 납기 준수율, 도크 사용·운행 트럭, 재고 부족 알림
 - 필터: 설비·AGV 상태별 보기(장면에서 나머지는 흐리게), 지연 오더만 보기
 - 객체 클릭 시 상세 패널(상태, OEE, 예지 보전, 센서·재고 추이)
@@ -70,13 +70,16 @@ npm run build      # 타입 체크 + 프로덕션 빌드
 
 ## 3D 에셋
 
-CNC, 용접 로봇, 용접 셀, 컨베이어는 Blender 스크립트가 만든 모델입니다. 형상·재질을 고치려면 해당 스크립트를 수정하고 다시 실행합니다(Blender 5.2에서 확인).
+설비(CNC, 용접 로봇·셀, 비전 검사기, 포장기), 컨베이어, 포장 박스는 Blender 스크립트가 만든 모델입니다. 형상·재질을 고치려면 해당 스크립트를 수정하고 다시 실행합니다(Blender 5.2에서 확인).
 
 | 스크립트 | 결과물 | 웹에서 쓰는 노드 |
 | --- | --- | --- |
 | `blender/cnc.py` | `cnc.glb` | `DoorL`, `DoorR`, `Spindle`, `Tool`, `Light`, `Screen` |
 | `blender/robot.py` | `robot.glb` | `Yaw` > `Upper` > `Fore` > `Wrist`(원점 = 관절) |
 | `blender/weldcell.py` | `weldcell.glb` | 고정 설비 |
+| `blender/inspection.py` | `inspection.glb` | `Pusher`, `Ring`, `Lamp`, `Screen` |
+| `blender/packaging.py` | `packaging.glb` | `Press`(원점 = 흡착 패드 아랫면), `Light`, `Screen` |
+| `blender/carton.py` | `carton.glb` | `Carton`(원점 = 박스 중심, 인스턴싱) |
 | `blender/conveyor.py` | `conveyor.glb` | `Module`, `Guide`, `Leg`, `Drive`, `End`(인스턴싱) |
 
 ```bash
@@ -84,7 +87,7 @@ blender -b --factory-startup --python-exit-code 1 -P blender/robot.py
 blender -b --factory-startup --python-exit-code 1 -P blender/robot.py -- --size 1024 --preview preview.png   # 미리보기 렌더 포함
 ```
 
-- 재질·형상 도우미와 베이크·내보내기는 `blender/kit.py`가 공용으로 처리합니다.
+- 재질·형상 도우미와 베이크·내보내기는 `blender/kit.py`가 공용으로 처리합니다. 명판·경고 라벨 이미지는 `python blender/make_decals.py`로 만듭니다(Windows 맑은 고딕 필요).
 - 웹 코드가 노드 이름과 원점으로 부품을 움직이므로 둘 다 유지해야 합니다. 로봇 팔 길이는 `RobotCell.tsx`의 역기구학 상수와 같아야 합니다.
 - 컨베이어 라인 길이는 모듈 길이(2m)의 배수여야 합니다.
 - 바닥·벽·부지 텍스처와 HDRI 원본은 [Poly Haven](https://polyhaven.com/license)(CC0)입니다: `concrete_floor_worn_001`, `factory_wall`, `clean_asphalt`(2k jpg의 Diffuse·nor_gl·arm), `autoshop_01`(1k hdr). 원본을 받아 `blender/prepare_textures.py`와 `blender/neutralize_env.py`로 가공합니다.

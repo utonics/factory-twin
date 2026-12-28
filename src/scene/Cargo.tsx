@@ -4,6 +4,7 @@ import { BoxGeometry, Object3D, type InstancedMesh } from 'three'
 import type { CargoKind } from '../domain/types'
 import { simulation } from '../runtime'
 import { AGV_DECK_Y, AGV_LIFT_STROKE, displayedCargo, liftAmount } from './agvVisual'
+import { CARTON_HEIGHT, CARTON_WIDTH, useCarton } from './carton'
 import { COLORS } from './theme'
 
 const PALLET_CAPACITY = 64
@@ -70,6 +71,7 @@ function collectPallets(pool: PalletInstance[]): number {
 }
 
 export function Cargo() {
+  const carton = useCarton()
   const pallets = useRef<InstancedMesh>(null)
   const rawBoxes = useRef<InstancedMesh>(null)
   const finishedBoxes = useRef<InstancedMesh>(null)
@@ -97,7 +99,9 @@ export function Cargo() {
         const lx = (u % 2 === 0 ? -1 : 1) * 0.27
         const lz = (u % 4 < 2 ? -1 : 1) * 0.27
         dummy.position.set(pallet.x + lx * cos + lz * sin, pallet.y + PALLET_H + BOX / 2 + layer * BOX, pallet.z - lx * sin + lz * cos)
+        if (pallet.kind === 'finished') dummy.scale.set(BOX / CARTON_WIDTH, BOX / CARTON_HEIGHT, BOX / CARTON_WIDTH)
         dummy.updateMatrix()
+        dummy.scale.setScalar(1)
         if (pallet.kind === 'raw' && raw < BOX_CAPACITY) rawBoxes.current.setMatrixAt(raw++, dummy.matrix)
         if (pallet.kind === 'finished' && fin < BOX_CAPACITY) finishedBoxes.current.setMatrixAt(fin++, dummy.matrix)
       }
@@ -118,9 +122,7 @@ export function Cargo() {
       <instancedMesh ref={rawBoxes} args={[geometries.box, undefined, BOX_CAPACITY]} castShadow frustumCulled={false}>
         <meshStandardMaterial color={COLORS.rawPart} />
       </instancedMesh>
-      <instancedMesh ref={finishedBoxes} args={[geometries.box, undefined, BOX_CAPACITY]} castShadow frustumCulled={false}>
-        <meshStandardMaterial color={COLORS.cardboard} />
-      </instancedMesh>
+      <instancedMesh ref={finishedBoxes} args={[carton.geometry, carton.material, BOX_CAPACITY]} castShadow receiveShadow frustumCulled={false} />
     </>
   )
 }

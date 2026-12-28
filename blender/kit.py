@@ -116,6 +116,8 @@ BLACK = material('Rubber', (0.018, 0.018, 0.019), 0, 0.72, grime=0.1)
 RED = material('Red', (0.55, 0.012, 0.010), 0, 0.35, grime=0.05)
 ORANGE = material('Orange', (0.74, 0.17, 0.008), 0, 0.34, wear=0.5, grime=0.3)
 COPPER = material('Copper', (0.72, 0.30, 0.16), 1, 0.32, grime=0.4)
+CARD = material('Cardboard', (0.44, 0.27, 0.13), 0, 0.82, grime=0.35)
+TAPE = material('Tape', (0.52, 0.36, 0.19), 0, 0.28, grime=0.1)
 YELLOW = material('Yellow', (0.72, 0.40, 0.010), 0, 0.40, wear=0.4)
 GREEN = material('Green', (0.02, 0.32, 0.08), 0, 0.35, grime=0.05)
 
@@ -135,6 +137,7 @@ def simple(name, color, rough, emission=0.0, alpha=1.0):
 
 GLASS = simple('Glass', (0.10, 0.14, 0.15), 0.04, alpha=0.22)
 LIGHT = simple('LightMat', (0.92, 0.96, 1.0), 0.5, emission=6)
+SMOKE = simple('SmokeGlass', (0.02, 0.03, 0.04), 0.05, alpha=0.38)
 CURTAIN = simple('Curtain', (0.62, 0.10, 0.012), 0.25, alpha=0.55)
 WIRE = simple('Wire', (0.09, 0.10, 0.11), 0.45)
 SCREEN = simple('ScreenMat', (0.01, 0.03, 0.05), 0.2, emission=1)
@@ -256,20 +259,27 @@ def quad(corners, mat, group, uv=((0, 0), (1, 0), (1, 1), (0, 1))):
 
 
 # ---------- 라벨 ----------
-DECAL = bpy.data.materials.new('Decal')
-DECAL.use_nodes = True
-tex = DECAL.node_tree.nodes.new('ShaderNodeTexImage')
-tex.image = bpy.data.images.load(str(ROOT / 'blender' / 'textures' / 'cnc_decals.png'))
-bs = DECAL.node_tree.nodes['Principled BSDF']
-bs.inputs['Roughness'].default_value = 0.4
-DECAL.node_tree.links.new(tex.outputs['Color'], bs.inputs['Base Color'])
-DECAL.node_tree.links.new(tex.outputs['Alpha'], bs.inputs['Alpha'])
+def decal(name, file):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = bpy.data.images.load(str(ROOT / 'blender' / 'textures' / file))
+    bs = nt.nodes['Principled BSDF']
+    bs.inputs['Roughness'].default_value = 0.4
+    nt.links.new(tex.outputs['Color'], bs.inputs['Base Color'])
+    nt.links.new(tex.outputs['Alpha'], bs.inputs['Alpha'])
+    return m
 
 
-def label(x, y, w, h, z, uv, group='Decal'):
-    """앞(+z)을 보는 라벨. uv는 cnc_decals.png의 (왼쪽, 아래, 오른쪽, 위)"""
+DECAL = decal('Decal', 'cnc_decals.png')
+STATION_DECAL = decal('StationDecal', 'station_decals.png')
+
+
+def label(x, y, w, h, z, uv, group='Decal', mat=DECAL):
+    """앞(+z)을 보는 라벨. uv는 라벨 이미지의 (왼쪽, 아래, 오른쪽, 위). 이미지는 make_decals.py 참고"""
     u0, v0, u1, v1 = uv
-    quad([(x, y, z), (x + w, y, z), (x + w, y + h, z), (x, y + h, z)], DECAL, group, ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+    quad([(x, y, z), (x + w, y, z), (x + w, y + h, z), (x, y + h, z)], mat, group, ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
 
 
 def finish(file_name, root_name, origins, parents=None, size=2048, spread=0.0, views=((2.6, 3.2, 5.6), (-3.6, 4.2, -5.0)), look=(0, 1.25, 0)):
@@ -296,7 +306,7 @@ def finish(file_name, root_name, origins, parents=None, size=2048, spread=0.0, v
             p = P(*origins[name])
             o.data.transform(Matrix.Translation(-p))
             o.location = p
-        if not any(m in (GLASS, SCREEN, DECAL, CURTAIN) for m in o.data.materials):
+        if not any(m in (GLASS, SMOKE, SCREEN, DECAL, STATION_DECAL, CURTAIN) for m in o.data.materials):
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
             wn = o.modifiers.new('wn', 'WEIGHTED_NORMAL')
             wn.keep_sharp = True
@@ -322,7 +332,7 @@ def finish(file_name, root_name, origins, parents=None, size=2048, spread=0.0, v
     bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
     ground = bpy.context.object
     for name, o in nodes.items():
-        if any(m in (GLASS, CURTAIN) for m in o.data.materials):
+        if any(m in (GLASS, SMOKE, CURTAIN) for m in o.data.materials):
             o.hide_render = True
     for i, o in enumerate(nodes.values()):
         o.location.x += i * spread
