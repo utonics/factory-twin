@@ -23,7 +23,7 @@ export function Products() {
     () => [
       { key: 'raw', stages: ['raw'], height: 0.36, color: COLORS.rawPart, geometry: new RoundedBoxGeometry(0.62, 0.36, 0.62, 3, 0.035) },
       { key: 'machined', stages: ['machined'], height: 0.46, color: COLORS.machined, geometry: new CylinderGeometry(0.3, 0.3, 0.46, 48) },
-      { key: 'welded', stages: ['welded', 'inspected'], height: 0.5, color: COLORS.welded, geometry: new CylinderGeometry(0.3, 0.34, 0.5, 6) },
+      { key: 'welded', stages: ['welded', 'inspected'], height: 0.5, color: COLORS.welded, geometry: new CylinderGeometry(0.3, 0.34, 0.5, 48) },
       { key: 'packed', stages: ['packed'], height: 0.62, color: COLORS.cardboard, geometry: new BoxGeometry(0.78, 0.62, 0.78) },
     ],
     [],

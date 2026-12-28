@@ -21,7 +21,7 @@ export function Lights() {
         shadow-camera-far={140}
         shadow-bias={-0.0004}
         shadow-normalBias={0.07}
-        shadow-radius={3}
+        shadow-radius={1.4}
       />
     </>
   )

@@ -27,7 +27,7 @@ npm run build      # 타입 체크 + 프로덕션 빌드
 
 ## 화면 기능
 
-- 상단 바 구역 선택(전체·자재창고·1라인·2라인·출하장·AGV 충전소·CNC 근접): 카메라가 해당 구역으로 부드럽게 이동
+- 상단 바 구역 선택(전체·자재창고·1라인·2라인·출하장·AGV 충전소·CNC 근접·용접 로봇 근접): 카메라가 해당 구역으로 부드럽게 이동
 - KPI: 생산 완료, OEE, 납기 준수율, 도크 사용·운행 트럭, 재고 부족 알림
 - 필터: 설비·AGV 상태별 보기(장면에서 나머지는 흐리게), 지연 오더만 보기
 - 객체 클릭 시 상세 패널(상태, OEE, 예지 보전, 센서·재고 추이)
@@ -64,20 +64,29 @@ npm run build      # 타입 체크 + 프로덕션 빌드
 | `src/store/` | Zustand 스토어(선택, 배속, 운영 스냅샷, 분석 스냅샷) |
 | `src/scene/` | 3D 장면. 상태를 읽어 그리기만 하고 비즈니스 로직은 없음 |
 | `src/ui/` | 상단 바, KPI, 상세 패널, 목록, 공정 흐름 |
-| `blender/` | 3D 에셋 생성 스크립트(CNC 모델, 텍스처, HDRI) |
+| `blender/` | 3D 에셋 생성 스크립트(설비 모델, 텍스처, HDRI) |
 | `public/models`, `public/env`, `public/textures` | 위 스크립트의 결과물 |
 | `tests/` | 시뮬레이터·데이터 처리 테스트 |
 
 ## 3D 에셋
 
-CNC 가공기는 Blender 스크립트가 만든 모델(`public/models/cnc.glb`)입니다. 형상·재질을 고치려면 `blender/cnc.py`를 수정하고 다시 실행합니다(Blender 5.2에서 확인).
+CNC, 용접 로봇, 용접 셀, 컨베이어는 Blender 스크립트가 만든 모델입니다. 형상·재질을 고치려면 해당 스크립트를 수정하고 다시 실행합니다(Blender 5.2에서 확인).
+
+| 스크립트 | 결과물 | 웹에서 쓰는 노드 |
+| --- | --- | --- |
+| `blender/cnc.py` | `cnc.glb` | `DoorL`, `DoorR`, `Spindle`, `Tool`, `Light`, `Screen` |
+| `blender/robot.py` | `robot.glb` | `Yaw` > `Upper` > `Fore` > `Wrist`(원점 = 관절) |
+| `blender/weldcell.py` | `weldcell.glb` | 고정 설비 |
+| `blender/conveyor.py` | `conveyor.glb` | `Module`, `Guide`, `Leg`, `Drive`, `End`(인스턴싱) |
 
 ```bash
-blender -b --factory-startup --python-exit-code 1 -P blender/cnc.py
-blender -b --factory-startup --python-exit-code 1 -P blender/cnc.py -- --size 1024 --preview preview.png   # 미리보기 렌더 포함
+blender -b --factory-startup --python-exit-code 1 -P blender/robot.py
+blender -b --factory-startup --python-exit-code 1 -P blender/robot.py -- --size 1024 --preview preview.png   # 미리보기 렌더 포함
 ```
 
-- 웹 코드가 노드 이름(`DoorL`, `DoorR`, `Spindle`, `Tool`, `Light`, `Screen`)으로 부품을 움직이므로 이름과 원점을 유지해야 합니다.
+- 재질·형상 도우미와 베이크·내보내기는 `blender/kit.py`가 공용으로 처리합니다.
+- 웹 코드가 노드 이름과 원점으로 부품을 움직이므로 둘 다 유지해야 합니다. 로봇 팔 길이는 `RobotCell.tsx`의 역기구학 상수와 같아야 합니다.
+- 컨베이어 라인 길이는 모듈 길이(2m)의 배수여야 합니다.
 - 바닥·벽·부지 텍스처와 HDRI 원본은 [Poly Haven](https://polyhaven.com/license)(CC0)입니다: `concrete_floor_worn_001`, `factory_wall`, `clean_asphalt`(2k jpg의 Diffuse·nor_gl·arm), `autoshop_01`(1k hdr). 원본을 받아 `blender/prepare_textures.py`와 `blender/neutralize_env.py`로 가공합니다.
 - 모든 에셋은 앱에 포함되어 외부 CDN 없이 동작합니다.
 - `postprocessing`이 three 0.188 미만만 지원하므로 three를 올릴 때 함께 확인해야 합니다.

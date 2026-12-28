@@ -1,10 +1,12 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { CanvasTexture, Color, Mesh, SRGBColorSpace, type Material, type MeshStandardMaterial, type Object3D } from 'three'
+import { CanvasTexture, Color, SRGBColorSpace, type MeshStandardMaterial, type Object3D } from 'three'
 import type { StationSpec, StationStatus } from '../../domain/types'
 import { simulation } from '../../runtime'
 import { STATION_STATUS_LABEL } from '../../ui/labels'
+import { HitBox } from '../HitBox'
+import { instantiateModel } from '../model'
 import { sceneDelta, STATION_STATUS_COLOR } from '../theme'
 
 // 모델은 blender/cnc.py가 생성한다. 움직이는 부품은 노드 이름으로 찾는다.
@@ -81,45 +83,17 @@ function createScreen(name: string) {
   return { texture, draw }
 }
 
-const noRaycast = () => {}
-
-/** GLB를 설비별로 복제한다. 흐림·상태 색이 다른 설비에 번지지 않도록 재질도 따로 만든다. */
-function instantiate(source: Object3D) {
-  const root = source.clone(true)
-  const materials = new Map<Material, Material>()
-  root.traverse((obj) => {
-    if (!(obj instanceof Mesh)) return
-    const original = obj.material as Material
-    let material = materials.get(original)
-    if (!material) {
-      material = original.clone()
-      materials.set(original, material)
-    }
-    obj.material = material
-    // 삼각형이 많아 클릭 판정은 단순한 상자로 대신한다
-    obj.raycast = noRaycast
-    const solid = !material.transparent && material.name !== 'ScreenMat'
-    obj.castShadow = solid
-    obj.receiveShadow = solid
-    if (material.name === 'Glass') {
-      material.depthWrite = false
-      ;(material as MeshStandardMaterial).envMapIntensity = 1.6
-    }
-  })
-  const node = (name: string) => {
-    const found = root.getObjectByName(name)
-    if (!found) throw new Error(`CNC 모델에 '${name}' 노드가 없습니다`)
-    return found
-  }
+function createCnc(source: Object3D) {
+  const model = instantiateModel(source, ['ScreenMat'])
   return {
-    root,
-    materials: [...materials.values()],
-    doorL: node('DoorL'),
-    doorR: node('DoorR'),
-    spindle: node('Spindle'),
-    tool: node('Tool'),
-    light: (node('Light') as Mesh).material as MeshStandardMaterial,
-    screen: (node('Screen') as Mesh).material as MeshStandardMaterial,
+    root: model.root,
+    dispose: model.dispose,
+    doorL: model.node('DoorL'),
+    doorR: model.node('DoorR'),
+    spindle: model.node('Spindle'),
+    tool: model.node('Tool'),
+    light: model.material<MeshStandardMaterial>('Light'),
+    screen: model.material<MeshStandardMaterial>('Screen'),
   }
 }
 
@@ -128,7 +102,7 @@ const LIGHT_DOWN = new Color('#ff5a48')
 
 export function CncMachine({ spec }: { spec: StationSpec }) {
   const { scene } = useGLTF(MODEL_URL, false)
-  const model = useMemo(() => instantiate(scene), [scene])
+  const model = useMemo(() => createCnc(scene), [scene])
   const screen = useMemo(() => createScreen(spec.id), [spec.id])
   const spindleHome = useMemo(() => model.spindle.position.clone(), [model])
   const screenAge = useMemo(() => ({ value: Infinity }), [])
@@ -140,7 +114,7 @@ export function CncMachine({ spec }: { spec: StationSpec }) {
     model.screen.emissiveIntensity = 0.9
     model.screen.needsUpdate = true
   }, [model, screen])
-  useEffect(() => () => model.materials.forEach((m) => m.dispose()), [model])
+  useEffect(() => () => model.dispose(), [model])
   useEffect(() => () => screen.texture.dispose(), [screen])
 
   useFrame((_, delta) => {
@@ -174,10 +148,7 @@ export function CncMachine({ spec }: { spec: StationSpec }) {
   return (
     <group>
       <primitive object={model.root} />
-      {/* 클릭 판정용(보이지 않음) */}
-      <mesh position={[0, 1.4, 0]} visible={false}>
-        <boxGeometry args={[3.1, 2.8, 3]} />
-      </mesh>
+      <HitBox position={[0, 1.4, 0]} size={[3.1, 2.8, 3]} />
     </group>
   )
 }
