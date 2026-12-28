@@ -309,12 +309,38 @@ def decal(name, file):
 DECAL = decal('Decal', 'cnc_decals.png')
 STATION_DECAL = decal('StationDecal', 'station_decals.png')
 AGV_DECAL = decal('AgvDecal', 'agv_decals.png')
+SITE_DECAL = decal('SiteDecal', 'site_decals.png')
+STRIPES = (0, 0.02, 1, 0.48)  # AGV_DECAL의 경고 줄무늬 영역
 
 
 def label(x, y, w, h, z, uv, group='Decal', mat=DECAL):
     """앞(+z)을 보는 라벨. uv는 라벨 이미지의 (왼쪽, 아래, 오른쪽, 위). 이미지는 make_decals.py 참고"""
     u0, v0, u1, v1 = uv
     quad([(x, y, z), (x + w, y, z), (x + w, y + h, z), (x, y + h, z)], mat, group, ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+
+
+def sign(x, y, z, w, h, facing, uv, mat, group='Decal'):
+    """(x, y, z)가 중심인 라벨. facing('x+', 'x-', 'z+', 'z-') 쪽에서 볼 때 바로 읽힌다."""
+    dx, dz = {'z+': (1, 0), 'z-': (-1, 0), 'x-': (0, 1), 'x+': (0, -1)}[facing]
+    u0, v0, u1, v1 = uv
+    a, b = (x - dx * w / 2, z - dz * w / 2), (x + dx * w / 2, z + dz * w / 2)
+    quad([(a[0], y - h / 2, a[1]), (b[0], y - h / 2, b[1]), (b[0], y + h / 2, b[1]), (a[0], y + h / 2, a[1])], mat, group, ((u0, v0), (u1, v0), (u1, v1), (u0, v1)))
+
+
+def fill_gaps(px, covered, size):
+    """비어 있는 픽셀을 채워진 이웃의 평균색으로 메운다(축소판을 만들어 거꾸로 채워 올라간다)"""
+    img = px.reshape(size, size, 4)
+    weight = covered.reshape(size, size, 1)
+    levels = [(img * weight, weight)]
+    while levels[-1][0].shape[0] > 1:
+        c, w = (t[0::2, 0::2] + t[1::2, 0::2] + t[0::2, 1::2] + t[1::2, 1::2] for t in levels[-1])
+        levels.append((c, w))
+    c, w = levels[-1]
+    filled = c / np.maximum(w, 1e-6)
+    for c, w in reversed(levels[:-1]):
+        up = filled.repeat(2, axis=0).repeat(2, axis=1)
+        filled = np.where(w > 0, c / np.maximum(w, 1e-6), up)
+    return filled.reshape(-1, 4)
 
 
 def finish(file_name, root_name, origins, parents=None, size=2048, spread=0.0, views=((2.6, 3.2, 5.6), (-3.6, 4.2, -5.0)), look=(0, 1.25, 0)):
@@ -341,7 +367,7 @@ def finish(file_name, root_name, origins, parents=None, size=2048, spread=0.0, v
             p = P(*origins[name])
             o.data.transform(Matrix.Translation(-p))
             o.location = p
-        if not any(m in (GLASS, SMOKE, SCREEN, DECAL, STATION_DECAL, AGV_DECAL, CURTAIN) for m in o.data.materials):
+        if not any(m in (GLASS, SMOKE, SCREEN, DECAL, STATION_DECAL, AGV_DECAL, SITE_DECAL, CURTAIN) for m in o.data.materials):
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
             wn = o.modifiers.new('wn', 'WEIGHTED_NORMAL')
             wn.keep_sharp = True
@@ -408,6 +434,9 @@ def finish(file_name, root_name, origins, parents=None, size=2048, spread=0.0, v
 
 
     col, rgh, met, ao = bake('c', 'Base Color'), bake('r', 'Roughness'), bake('m', 'Metallic'), bake('a')
+    # 아틀라스의 빈 곳을 주변 색으로 채운다. 검게 두면 멀리서 텍스처가 축소될 때 섞여 어두워진다
+    covered = ((col[:, :3].sum(1) + ao[:, 0]) > 0).astype(np.float32)
+    col, rgh, met, ao = (fill_gaps(t, covered, SIZE) for t in (col, rgh, met, ao))
     srgb = np.where(col <= 0.0031308, col * 12.92, 1.055 * np.clip(col, 1e-6, 1) ** (1 / 2.4) - 0.055)
 
 

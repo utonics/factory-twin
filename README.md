@@ -27,7 +27,7 @@ npm run build      # 타입 체크 + 프로덕션 빌드
 
 ## 화면 기능
 
-- 상단 바 구역 선택(전체·자재창고·1라인·2라인·출하장·AGV 충전소·CNC 근접·용접 로봇 근접·비전 검사기 근접·포장기 근접·자재 투입구 근접): 카메라가 해당 구역으로 부드럽게 이동
+- 상단 바 구역 선택(전체·자재창고·1라인·2라인·출하장·AGV 충전소·CNC 근접·용접 로봇 근접·비전 검사기 근접·포장기 근접·자재 투입구 근접·팔레트 적재기 근접·출하 도크 근접): 카메라가 해당 구역으로 부드럽게 이동
 - KPI: 생산 완료, OEE, 납기 준수율, 도크 사용·운행 트럭, 재고 부족 알림
 - 필터: 설비·AGV 상태별 보기(장면에서 나머지는 흐리게), 지연 오더만 보기
 - 객체 클릭 시 상세 패널(상태, OEE, 예지 보전, 센서·재고 추이)
@@ -70,7 +70,7 @@ npm run build      # 타입 체크 + 프로덕션 빌드
 
 ## 3D 에셋
 
-설비(CNC, 용접 로봇·셀, 비전 검사기, 포장기), 컨베이어, AGV, 팔레트, 상자는 Blender 스크립트가 만든 모델입니다. 형상·재질을 고치려면 해당 스크립트를 수정하고 다시 실행합니다(Blender 5.2에서 확인).
+설비(CNC, 용접 로봇·셀, 비전 검사기, 포장기), 컨베이어, AGV, 팔레트, 상자, 랙, 충전기, 적재기, 도크, 트럭은 Blender 스크립트가 만든 모델입니다. 형상·재질을 고치려면 해당 스크립트를 수정하고 다시 실행합니다(Blender 5.2에서 확인).
 
 | 스크립트 | 결과물 | 웹에서 쓰는 노드 |
 | --- | --- | --- |
@@ -82,6 +82,11 @@ npm run build      # 타입 체크 + 프로덕션 빌드
 | `blender/carton.py` | `carton.glb` | `Carton`(원점 = 박스 중심, 인스턴싱) |
 | `blender/agv.py` | `agv.glb` | `Deck`(원점 = 상판 윗면), `Wheels`, `Led`, `Lamp`, `Beacon` |
 | `blender/cargo.py` | `cargo.glb` | `Pallet`, `Tote`, `ToteStack`(원점 = 바닥 중심, 인스턴싱) |
+| `blender/rack.py` | `rack.glb` | `Upright`, `Beam`(원점 = 윗면), `Guard`(인스턴싱) |
+| `blender/charger.py` | `charger.glb` | `Led`, `Screen` |
+| `blender/palletizer.py` | `palletizer.glb` | `Bridge`, `Carriage`, `Mast`(원점 = 흡착 패드 아랫면) |
+| `blender/dock.py` | `dock.glb` | `Door`, `LiftTop`, `ArmA`, `ArmB`, `Signal`, `Lamp`, `Num1`, `Num2` |
+| `blender/truck.py` | `truck.glb` | `Axle1`~`Axle5`, `RearDoor`, `Lamp` |
 | `blender/conveyor.py` | `conveyor.glb` | `Module`, `Guide`, `Leg`, `Drive`, `End`(인스턴싱) |
 
 ```bash

@@ -63,3 +63,22 @@ d.rectangle((0, 256, W, 512), fill=YELLOW)
 for x in range(-256, W, 256):
     d.polygon([(x, 512), (x + 128, 512), (x + 384, 256), (x + 256, 256)], fill=INK)
 im.save(OUT / 'agv_decals.png')
+
+# 물류 라벨(위부터 256px씩): 트럭 광고, [도크 번호 1 | 2 | 적재기 명판], [충전기 명판 | 안전 문구]
+im = Image.new('RGBA', (W, W), (0, 0, 0, 0))
+d = ImageDraw.Draw(im)
+NAVY = (18, 52, 104, 255)
+PALE = (238, 242, 245, 255)
+d.text((W / 2, 100), 'FACTORY TWIN', font=font(136), fill=NAVY, anchor='mm')
+d.text((W / 2, 212), 'SMART LOGISTICS', font=font(62), fill=(226, 132, 0, 255), anchor='mm')
+for i in (0, 1):
+    d.rounded_rectangle((i * 256 + 8, 264, i * 256 + 248, 504), 20, fill=NAVY, outline=PALE, width=8)
+    d.text((i * 256 + 128, 384), str(i + 1), font=font(210), fill=PALE, anchor='mm')
+d.text((768, 350), 'PZ-100', font=font(130), fill=PALE, anchor='mm')
+d.text((768, 455), 'PALLETIZER', font=font(60), fill=(170, 182, 192, 255), anchor='mm')
+d.text((256, 600), 'AGV CHARGER', font=font(66), fill=PALE, anchor='mm')
+d.text((256, 690), '48V  100A', font=font(54), fill=(110, 220, 160, 255), anchor='mm')
+d.rounded_rectangle((520, 520, 1016, 760), 20, fill=YELLOW, outline=INK, width=10)
+d.text((768, 600), '추락 주의', font=font(96), fill=INK, anchor='mm')
+d.text((768, 702), '신호등 확인 후 상차', font=font(46), fill=INK, anchor='mm')
+im.save(OUT / 'site_decals.png')

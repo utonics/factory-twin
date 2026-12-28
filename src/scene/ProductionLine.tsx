@@ -4,6 +4,7 @@ import { matchesStationFilter } from '../store/filters'
 import { useFactoryStore } from '../store/useFactoryStore'
 import { Conveyor } from './Conveyor'
 import { Dimmable } from './Dimmable'
+import { Palletizer } from './Palletizer'
 import { COLORS } from './theme'
 import { Selectable } from './Selectable'
 import { CncMachine } from './stations/CncMachine'
@@ -64,19 +65,7 @@ export function ProductionLine({ line }: { line: LineSpec }) {
           <meshStandardMaterial color={COLORS.primary} transparent opacity={0.12} />
         </mesh>
       </Selectable>
-      {/* 배출단 팔레타이저 프레임 */}
-      <group position={[line.xEnd + 1.5, 0, 0]}>
-        {[-0.8, 0.8].map((z) => (
-          <mesh key={z} position={[0, 1.4, z]} castShadow>
-            <boxGeometry args={[0.12, 2.8, 0.12]} />
-            <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
-          </mesh>
-        ))}
-        <mesh position={[0, 2.8, 0]} castShadow>
-          <boxGeometry args={[0.2, 0.18, 1.8]} />
-          <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
-        </mesh>
-      </group>
+      <Palletizer line={line} />
     </group>
   )
 }

@@ -5,12 +5,12 @@ import type { CargoKind } from '../domain/types'
 import { simulation } from '../runtime'
 import { AGV_DECK_Y, AGV_LIFT_STROKE, displayedCargo, liftAmount } from './agvVisual'
 import { CARTON_HEIGHT, CARTON_WIDTH, useCarton } from './carton'
-import { PALLET_HEIGHT, TOTE_SIZE, useCargoModel } from './cargoModel'
+import { BOX_SIZE as BOX, PALLET_HEIGHT, palletSlot, useCargoModel } from './cargoModel'
+import { dockLoading, LIFT_X, TRUCK_BED_Y, truckSlotX } from './dockVisual'
+import { boxPose, PALLET_X, placement } from './palletizerVisual'
 
 const PALLET_CAPACITY = 64
 const BOX_CAPACITY = PALLET_CAPACITY * 8
-/** 팔레트 위 상자 한 칸의 크기(원자재 상자 모델과 같다) */
-const BOX = TOTE_SIZE
 
 interface PalletInstance {
   x: number
@@ -49,8 +49,12 @@ function collectPallets(pool: PalletInstance[]): number {
       push(inX, spec.z + (slot - 1) * 1.25, units, 'raw')
       remaining -= units
     }
-    push(spec.xEnd + 1.6, spec.z, line.palletFill, 'finished')
-    for (let i = 0; i < line.readyPallets; i++) push(spec.xEnd + 3.3, spec.z + (i === 0 ? -0.95 : 0.95), spec.palletSize, 'finished')
+    // 적재기가 옮기는 중인 박스는 빼고 그린다. 마지막 박스면 완성 팔레트로 넘기는 것도 미룬다
+    const placing = placement(line)
+    const promoted = placing !== null && line.palletFill === 0
+    push(spec.xEnd + PALLET_X, spec.z, placing ? placing.slot : line.palletFill, 'finished')
+    const ready = Math.max(0, line.readyPallets - (promoted ? 1 : 0))
+    for (let i = 0; i < ready; i++) push(spec.xEnd + 3.3, spec.z + (i === 0 ? -0.95 : 0.95), spec.palletSize, 'finished')
   }
 
   const pickup = layout.warehouse.pickup
@@ -63,8 +67,20 @@ function collectPallets(pool: PalletInstance[]): number {
     push(pose.x, pose.z, 8, kind, AGV_DECK_Y + liftAmount(agv) * AGV_LIFT_STROKE, -pose.heading)
   }
 
-  const { stagingOrigin } = layout.shipping
-  for (let i = 0; i < state.shipping.staged; i++) {
+  const { stagingOrigin, dockX, docks } = layout.shipping
+  // 리프트에 오른 팔레트는 적치장에서 빼고, 접안했거나 떠나는 트럭 안에는 실린 만큼 그린다
+  let lifting = 0
+  docks.forEach((dock, i) => {
+    const truck = state.shipping.trucks[i]
+    const { height, pallet } = dockLoading(truck, state.shipping.staged - lifting)
+    if (pallet !== null) {
+      lifting++
+      const from = dockX + LIFT_X
+      push(from + (truckSlotX(truck.x, truck.load) - from) * pallet, dock.z, 8, 'finished', height)
+    }
+    if (truck.status === 'docked' || truck.status === 'departing') for (let k = 0; k < truck.load; k++) push(truckSlotX(truck.x, k), dock.z, 8, 'finished', TRUCK_BED_Y)
+  })
+  for (let i = 0; i < state.shipping.staged - lifting; i++) {
     push(stagingOrigin.x + (i % 5) * 1.5, stagingOrigin.z + Math.floor(i / 5) * 1.5, 8, 'finished')
   }
   return count
@@ -94,9 +110,7 @@ export function Cargo() {
       const cos = Math.cos(pallet.rotY)
       const sin = Math.sin(pallet.rotY)
       for (let u = 0; u < pallet.units; u++) {
-        const layer = Math.floor(u / 4)
-        const lx = (u % 2 === 0 ? -1 : 1) * 0.27
-        const lz = (u % 4 < 2 ? -1 : 1) * 0.27
+        const { layer, x: lx, z: lz } = palletSlot(u)
         const finished = pallet.kind === 'finished'
         // 포장 박스는 원점이 중심, 원자재 상자는 바닥이다
         const y = pallet.y + PALLET_HEIGHT + layer * BOX + (finished ? BOX / 2 : 0)
@@ -108,6 +122,18 @@ export function Cargo() {
         if (finished && fin < BOX_CAPACITY) finishedBoxes.current.setMatrixAt(fin++, dummy.matrix)
       }
     }
+    // 적재기가 들고 있는 박스
+    dummy.rotation.set(0, 0, 0)
+    for (const spec of simulation.layout.lines) {
+      const placing = placement(simulation.state.lines[spec.id])
+      if (!placing || fin >= BOX_CAPACITY) continue
+      const box = boxPose(placing)
+      dummy.position.set(spec.xEnd + box.x, box.top - box.height / 2, spec.z + box.z)
+      dummy.scale.set(box.width / CARTON_WIDTH, box.height / CARTON_HEIGHT, box.width / CARTON_WIDTH)
+      dummy.updateMatrix()
+      finishedBoxes.current.setMatrixAt(fin++, dummy.matrix)
+    }
+    dummy.scale.setScalar(1)
     pallets.current.count = p
     rawBoxes.current.count = raw
     finishedBoxes.current.count = fin
