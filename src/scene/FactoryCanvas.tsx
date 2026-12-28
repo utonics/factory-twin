@@ -1,10 +1,12 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Suspense, useRef } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { NeutralToneMapping } from 'three'
 import { plant, simulation } from '../runtime'
 import { useFactoryStore } from '../store/useFactoryStore'
+import { useQualityStore, type Quality } from '../store/useQualityStore'
 import { Agvs } from './Agvs'
 import { AlarmBeacons } from './AlarmBeacons'
-import { Lights, PostEffects } from './Atmosphere'
+import { AutoQuality, Lights, PostEffects } from './Atmosphere'
 import { CameraRig, HOME_POSITION } from './CameraRig'
 import { Cargo } from './Cargo'
 import { FactoryFloor } from './FactoryFloor'
@@ -18,6 +20,8 @@ import { COLORS } from './theme'
 import { Warehouse } from './Warehouse'
 
 const SNAPSHOT_INTERVAL = 0.25
+/** 후처리를 쓰는 고품질에서는 후처리 쪽이 톤매핑을 대신한다 */
+const GL = { toneMapping: NeutralToneMapping, powerPreference: 'high-performance' } as const
 
 /** 매 프레임 가상 공장(시뮬레이션+센서 데이터 발행)을 진행시키고, UI용 스냅샷은 4Hz로만 갱신한다 */
 function SimulationDriver() {
@@ -36,14 +40,36 @@ function SimulationDriver() {
   return null
 }
 
+/** 기본 품질에서 그리는 최대 픽셀 수(FHD). 4K 모니터에서는 낮은 해상도로 그려 늘린다 */
+const BASIC_MAX_PIXELS = 1920 * 1080
+
+function pixelRatio(quality: Quality): number {
+  if (quality === 'high') return Math.min(2, Math.max(1, window.devicePixelRatio))
+  return Math.min(1, window.devicePixelRatio, Math.sqrt(BASIC_MAX_PIXELS / (window.innerWidth * window.innerHeight)))
+}
+
+/** 품질과 창 크기에 맞는 픽셀 배율 */
+function usePixelRatio(): number {
+  const quality = useQualityStore((s) => s.quality)
+  const [, resized] = useState({})
+  useEffect(() => {
+    const onResize = () => resized({})
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return pixelRatio(quality)
+}
+
 export function FactoryCanvas() {
+  const dpr = usePixelRatio()
   const pointerDown = useRef({ x: 0, y: 0 })
   const select = useFactoryStore((s) => s.select)
 
   return (
     <Canvas
       shadows="percentage"
-      dpr={[1, 2]}
+      dpr={dpr}
+      gl={GL}
       camera={{ position: HOME_POSITION.toArray(), fov: 32, near: 0.5, far: 400 }}
       onPointerDown={(e) => (pointerDown.current = { x: e.clientX, y: e.clientY })}
       onPointerMissed={(e) => {
@@ -72,6 +98,7 @@ export function FactoryCanvas() {
         <LabelProjector />
         <ShaderWarmup />
         <PostEffects />
+        <AutoQuality />
       </Suspense>
     </Canvas>
   )

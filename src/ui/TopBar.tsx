@@ -1,10 +1,26 @@
 import { simulation } from '../runtime'
 import { AREAS, type AreaId } from '../scene/areas'
 import { useFactoryStore } from '../store/useFactoryStore'
+import { useQualityStore, type QualitySetting } from '../store/useQualityStore'
 import { BellIcon, CubeIcon, PauseIcon, PlayIcon } from './icons'
 import { formatClock } from './labels'
 
 const SPEEDS = [1, 2, 5, 10]
+
+/** 화면 품질 선택. 자동일 때는 지금 적용된 품질도 함께 보여 준다 */
+function QualitySelect() {
+  const { setting, quality, setSetting } = useQualityStore()
+  return (
+    <label className="quality-select" title="자동: 화면이 계속 느리면 기본 품질로 낮춥니다.">
+      <span>화질</span>
+      <select value={setting} onChange={(e) => setSetting(e.target.value as QualitySetting)} aria-label="화면 품질">
+        <option value="auto">{setting === 'auto' ? `자동(${quality === 'high' ? '고품질' : '기본'})` : '자동'}</option>
+        <option value="high">고품질</option>
+        <option value="basic">기본</option>
+      </select>
+    </label>
+  )
+}
 
 export function TopBar() {
   const time = useFactoryStore((s) => s.snapshot.time)
@@ -66,6 +82,7 @@ export function TopBar() {
         <span className="live-dot" />
         시뮬레이션 <b>{formatClock(time)}</b>
       </div>
+      <QualitySelect />
       <div className="speed-control" role="group" aria-label="재생 속도">
         <button type="button" className={paused ? 'active' : ''} onClick={togglePause} aria-label={paused ? '재생' : '일시정지'}>
           {paused ? <PlayIcon /> : <PauseIcon />}

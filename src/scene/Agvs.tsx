@@ -4,10 +4,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Group, MeshStandardMaterial, Object3D } from 'three'
 import type { AgvStatus } from '../domain/types'
 import { simulation } from '../runtime'
-import { matchesAgvFilter } from '../store/filters'
-import { useFactoryStore } from '../store/useFactoryStore'
 import { Dimmable } from './Dimmable'
-import { AGV_DECK_Y, AGV_LIFT_STROKE, liftAmount } from './agvVisual'
+import { AGV_DECK_Y, AGV_LIFT_STROKE, isAgvDimmed, liftAmount } from './agvVisual'
 import { HitBox } from './HitBox'
 import { instantiateModel } from './model'
 import { Selectable } from './Selectable'
@@ -67,10 +65,7 @@ function AgvModel({ index }: { index: number }) {
   })
 
   const id = simulation.state.agvs[index].id
-  const isDimmed = () => {
-    const { listTab, agvFilter } = useFactoryStore.getState()
-    return listTab === 'agvs' && !matchesAgvFilter(simulation.state.agvs[index].status, agvFilter)
-  }
+  const isDimmed = () => isAgvDimmed(simulation.state.agvs[index])
   return (
     <group ref={body}>
       <Selectable id={id}>

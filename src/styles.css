@@ -648,6 +648,9 @@ button {
 }
 
 @media (max-width: 1500px) {
+  .data-pill {
+    display: none;
+  }
   .kpi {
     min-width: 150px;
     padding: 12px;
@@ -881,6 +884,14 @@ button {
 }
 
 /* ---------- 구역 선택·필터·오더 ---------- */
+.quality-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
 .area-select {
   display: flex;
   align-items: center;
@@ -891,7 +902,8 @@ button {
   font-size: 12px;
   color: var(--muted);
 }
-.area-select select {
+.area-select select,
+.quality-select select {
   padding: 6px 28px 6px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -903,7 +915,8 @@ button {
   color: var(--text);
   cursor: pointer;
 }
-.area-select select:focus-visible {
+.area-select select:focus-visible,
+.quality-select select:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
@@ -943,4 +956,18 @@ button {
 }
 .row.order:hover {
   background: transparent;
+}
+
+/* 좁은 화면에서 상단 바가 줄바꿈되지 않게 한다 */
+.topbar {
+  white-space: nowrap;
+}
+@media (max-width: 1320px) {
+  .topbar {
+    gap: 10px;
+  }
+  .topbar .brand-name,
+  .topbar .site-chip small {
+    display: none;
+  }
 }

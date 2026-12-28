@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { Group, Material, Mesh } from 'three'
 
-const DIM_OPACITY = 0.15
+export const DIM_OPACITY = 0.15
 
 /** 흐림 대상 그룹 목록(셰이더 미리 컴파일용) */
 export const dimmableRoots = new Set<Group>()

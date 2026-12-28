@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, type PointLight, type Points, type Vector3 } from 'three'
+import { useQualityStore } from '../../store/useQualityStore'
 import { sceneDelta } from '../theme'
 
 const COUNT = 70
@@ -14,6 +15,8 @@ export interface WeldPoint {
 
 /** 용접부에서 튀는 불티와 아크 빛 */
 export function WeldEffects({ welds }: { welds: WeldPoint[] }) {
+  // 점광원은 장면의 모든 픽셀 계산에 더해지므로 기본 품질에서는 불티만 그린다
+  const arcLight = useQualityStore((s) => s.quality === 'high')
   const points = useRef<Points>(null)
   const light = useRef<PointLight>(null)
   const particles = useMemo(() => Array.from({ length: COUNT }, () => ({ life: 0, vx: 0, vy: 0, vz: 0 })), [])
@@ -69,7 +72,7 @@ export function WeldEffects({ welds }: { welds: WeldPoint[] }) {
       <points ref={points} geometry={geometry} frustumCulled={false} raycast={() => null}>
         <pointsMaterial color={color} size={0.04} sizeAttenuation transparent blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
       </points>
-      <pointLight ref={light} color="#a9c8ff" intensity={0} distance={7} decay={2} />
+      {arcLight && <pointLight ref={light} color="#a9c8ff" intensity={0} distance={7} decay={2} />}
     </>
   )
 }
