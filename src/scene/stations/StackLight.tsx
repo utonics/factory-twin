@@ -12,7 +12,7 @@ const LAMPS = [
 ]
 
 /** 설비 상태 표시등(안돈): 위부터 적색-황색-녹색. 고장 시 적색 점멸 */
-export function StackLight({ stationId, position }: { stationId: string; position: [number, number, number] }) {
+export function StackLight({ stationId, position, mast = 1.8 }: { stationId: string; position: [number, number, number]; mast?: number }) {
   const mats = useRef<(MeshStandardMaterial | null)[]>([])
 
   useFrame(({ clock }) => {
@@ -23,19 +23,19 @@ export function StackLight({ stationId, position }: { stationId: string; positio
       if (!mat) return
       const on = lamp.active(status) && (status !== 'down' || blink)
       mat.emissiveIntensity = on ? 2.2 : 0.05
-      mat.opacity = (on ? 1 : 0.55) * dimFactor(mat)
+      mat.opacity = (on ? 1 : 0.85) * dimFactor(mat)
     })
   })
 
   return (
     <group position={position}>
-      <mesh position={[0, 0.9, 0]}>
-        <cylinderGeometry args={[0.04, 0.04, 1.8, 8]} />
-        <meshStandardMaterial color={COLORS.steelDark} />
+      <mesh position={[0, 1.8 - mast / 2, 0]}>
+        <cylinderGeometry args={[0.04, 0.04, mast, 12]} />
+        <meshStandardMaterial color={COLORS.steelDark} roughness={0.45} />
       </mesh>
       {LAMPS.map((lamp, i) => (
         <mesh key={lamp.color} position={[0, 2.3 - i * 0.22, 0]}>
-          <cylinderGeometry args={[0.1, 0.1, 0.2, 12]} />
+          <cylinderGeometry args={[0.1, 0.1, 0.2, 24]} />
           <meshStandardMaterial
             ref={(m) => {
               mats.current[i] = m
@@ -49,8 +49,8 @@ export function StackLight({ stationId, position }: { stationId: string; positio
         </mesh>
       ))}
       <mesh position={[0, 2.46, 0]}>
-        <cylinderGeometry args={[0.1, 0.1, 0.06, 12]} />
-        <meshStandardMaterial color={COLORS.charcoal} />
+        <cylinderGeometry args={[0.1, 0.1, 0.06, 24]} />
+        <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
       </mesh>
     </group>
   )

@@ -1,15 +1,27 @@
+import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
-import { Vector3, type Group, type Mesh } from 'three'
+import { useEffect, useMemo, useRef } from 'react'
+import { Color, Vector3, type Mesh } from 'three'
 import type { StationSpec } from '../../domain/types'
 import { simulation } from '../../runtime'
-import { StaticInstances, type InstanceTransform } from '../StaticInstances'
-import { BELT_Y, COLORS, smoothstep } from '../theme'
+import { HitBox } from '../HitBox'
+import { instantiateModel } from '../model'
+import { BELT_Y, smoothstep } from '../theme'
+import { WeldEffects, type WeldPoint } from './WeldEffects'
 
+// 모델은 blender/robot.py, blender/weldcell.py가 생성한다.
+// 아래 치수는 robot.py의 관절 위치와 같아야 한다.
+const ROBOT_URL = '/models/robot.glb'
+const CELL_URL = '/models/weldcell.glb'
 const SHOULDER_HEIGHT = 1.35
 const UPPER_ARM = 1.5
 const FOREARM = 1.35
 const TOOL = 0.4
+/** 용접 높이(벨트 상면 기준). 공작물 윗면 바로 위 */
+const WELD_HEIGHT = 0.5
+
+useGLTF.preload(ROBOT_URL, false)
+useGLTF.preload(CELL_URL, false)
 
 interface ArmProps {
   stationId: string
@@ -19,15 +31,16 @@ interface ArmProps {
   rest: [number, number, number]
   /** 용접 경로 위상 차 */
   phase: number
-  color: string
+  /** 불티 효과와 공유하는 용접점 */
+  weld: WeldPoint
 }
 
-/** 2링크 역기구학으로 툴 끝을 목표점에 맞추는 6축 로봇 형태의 팔 */
-function RobotArm({ stationId, base, rest, phase, color }: ArmProps) {
-  const yaw = useRef<Group>(null)
-  const shoulder = useRef<Group>(null)
-  const elbow = useRef<Group>(null)
-  const wrist = useRef<Group>(null)
+/** 2링크 역기구학으로 툴 끝을 목표점에 맞추는 6축 로봇 */
+function RobotArm({ stationId, base, rest, phase, weld }: ArmProps) {
+  const { scene } = useGLTF(ROBOT_URL, false)
+  const model = useMemo(() => instantiateModel(scene), [scene])
+  useEffect(() => () => model.dispose(), [model])
+  const joints = useMemo(() => ({ yaw: model.node('Yaw'), shoulder: model.node('Upper'), elbow: model.node('Fore'), wrist: model.node('Wrist') }), [model])
   const spark = useRef<Mesh>(null)
   const tip = useMemo(() => new Vector3(...rest), [rest])
   const goal = useMemo(() => new Vector3(), [])
@@ -37,11 +50,12 @@ function RobotArm({ stationId, base, rest, phase, color }: ArmProps) {
     const p = st.progress
     const working = st.status === 'processing'
     const reach = working ? smoothstep(0.02, 0.14, p) * (1 - smoothstep(0.86, 0.98, p)) : 0
-    const weldX = Math.sin((p + phase) * Math.PI * 5) * 0.28
+    // 두 로봇이 부딪치지 않도록 공작물의 좌우를 나눠 맡는다
+    const weldX = Math.sign(base[0]) * (0.17 + 0.09 * Math.sin((p + phase) * Math.PI * 5))
     goal.set(
       rest[0] + (weldX - rest[0]) * reach,
-      rest[1] + (BELT_Y + 0.62 - rest[1]) * reach,
-      rest[2] + (Math.sign(base[1]) * 0.2 - rest[2]) * reach,
+      rest[1] + (BELT_Y + WELD_HEIGHT - rest[1]) * reach,
+      rest[2] + (Math.sign(base[1]) * 0.14 - rest[2]) * reach,
     )
     // 고장 시 정지, 그 외에는 부드럽게 추종
     if (st.status !== 'down') tip.lerp(goal, Math.min(1, delta * 8))
@@ -55,105 +69,50 @@ function RobotArm({ stationId, base, rest, phase, color }: ArmProps) {
     const elbowInner = Math.acos((UPPER_ARM ** 2 + FOREARM ** 2 - d ** 2) / (2 * UPPER_ARM * FOREARM))
     const shoulderAngle = Math.atan2(wy, r) + Math.acos((UPPER_ARM ** 2 + d ** 2 - FOREARM ** 2) / (2 * UPPER_ARM * d))
     const elbowAngle = -(Math.PI - elbowInner)
-    if (yaw.current) yaw.current.rotation.y = -Math.atan2(wz, wx)
-    if (shoulder.current) shoulder.current.rotation.z = shoulderAngle
-    if (elbow.current) elbow.current.rotation.z = elbowAngle
-    if (wrist.current) wrist.current.rotation.z = -Math.PI / 2 - (shoulderAngle + elbowAngle)
+    joints.yaw.rotation.y = -Math.atan2(wz, wx)
+    joints.shoulder.rotation.z = shoulderAngle
+    joints.elbow.rotation.z = elbowAngle
+    joints.wrist.rotation.z = -Math.PI / 2 - (shoulderAngle + elbowAngle)
 
-    const welding = working && reach > 0.95
-    const flicker = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 47 + phase * 10)
+    weld.active = working && reach > 0.95
+    weld.position.copy(tip)
     if (spark.current) {
-      spark.current.visible = welding
-      spark.current.scale.setScalar(0.6 + flicker * 0.8)
+      spark.current.visible = weld.active
+      spark.current.position.set(wx, tip.y, wz)
+      spark.current.scale.setScalar(0.7 + 0.5 * Math.abs(Math.sin(clock.elapsedTime * 47 + phase * 10)))
     }
   })
 
   return (
     <group position={[base[0], 0, base[1]]}>
-      <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.45, 0.55, 0.5, 16]} />
-        <meshStandardMaterial color={COLORS.charcoal} />
+      <primitive object={model.root} />
+      <mesh ref={spark} visible={false} raycast={() => null}>
+        <sphereGeometry args={[0.028, 12, 12]} />
+        <meshBasicMaterial color={ARC_COLOR} toneMapped={false} />
       </mesh>
-      <group ref={yaw} position={[0, 0.5, 0]}>
-        <mesh position={[0, 0.42, 0]} castShadow>
-          <cylinderGeometry args={[0.36, 0.4, 0.85, 16]} />
-          <meshStandardMaterial color={color} />
-        </mesh>
-        <group ref={shoulder} position={[0, SHOULDER_HEIGHT - 0.5, 0]}>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.24, 0.24, 0.55, 16]} />
-            <meshStandardMaterial color={COLORS.charcoal} />
-          </mesh>
-          <mesh position={[UPPER_ARM / 2, 0, 0]} castShadow>
-            <boxGeometry args={[UPPER_ARM, 0.3, 0.32]} />
-            <meshStandardMaterial color={color} />
-          </mesh>
-          <group ref={elbow} position={[UPPER_ARM, 0, 0]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.19, 0.19, 0.42, 16]} />
-              <meshStandardMaterial color={COLORS.charcoal} />
-            </mesh>
-            <mesh position={[FOREARM / 2, 0, 0]} castShadow>
-              <boxGeometry args={[FOREARM, 0.22, 0.24]} />
-              <meshStandardMaterial color={color} />
-            </mesh>
-            <group ref={wrist} position={[FOREARM, 0, 0]}>
-              <mesh position={[TOOL / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-                <cylinderGeometry args={[0.05, 0.1, TOOL, 10]} />
-                <meshStandardMaterial color={COLORS.steelDark} metalness={0.6} roughness={0.35} />
-              </mesh>
-              <mesh ref={spark} position={[TOOL + 0.02, 0, 0]} visible={false}>
-                <sphereGeometry args={[0.09, 10, 10]} />
-                <meshBasicMaterial color="#fff3b0" toneMapped={false} />
-              </mesh>
-            </group>
-          </group>
-        </group>
-      </group>
+      <HitBox position={[0, 1.2, 0]} size={[1, 2.4, 1]} />
     </group>
   )
 }
 
-const FENCE_POSTS: InstanceTransform[] = [
-  [-2.1, -2.9],
-  [0, -2.9],
-  [2.1, -2.9],
-  [-2.1, -1.1],
-  [2.1, -1.1],
-].map(([x, z]) => ({ position: [x, 0.9, z] as [number, number, number] }))
+/** 1을 넘는 밝기라 후처리에서 번진다 */
+const ARC_COLOR = new Color(10, 13, 18)
+const REST_BACK: [number, number, number] = [-0.9, 2.6, -1.0]
+const REST_FRONT: [number, number, number] = [1.0, 2.5, 1.0]
 
 export function RobotCell({ spec }: { spec: StationSpec }) {
+  const { scene } = useGLTF(CELL_URL, false)
+  const model = useMemo(() => instantiateModel(scene, ['Wire']), [scene])
+  useEffect(() => () => model.dispose(), [model])
+  const welds = useMemo<WeldPoint[]>(() => [0, 1].map(() => ({ position: new Vector3(), active: false })), [])
+
   return (
     <group>
-      {/* 지그 베드 */}
-      <mesh position={[0, 0.38, 0]} castShadow receiveShadow>
-        <boxGeometry args={[3, 0.76, 1.3]} />
-        <meshStandardMaterial color={COLORS.steel} />
-      </mesh>
-      {/* 클램프 */}
-      {[-0.55, 0.55].map((z) => (
-        <mesh key={z} position={[0, BELT_Y + 0.12, z]}>
-          <boxGeometry args={[0.5, 0.24, 0.1]} />
-          <meshStandardMaterial color={COLORS.accent} />
-        </mesh>
-      ))}
-      <RobotArm stationId={spec.id} base={[-0.4, -1.75]} rest={[-0.9, 2.6, -1.0]} phase={0} color={COLORS.accent} />
-      <RobotArm stationId={spec.id} base={[0.5, 1.75]} rest={[1.0, 2.5, 1.0]} phase={0.35} color={COLORS.accent} />
-      {/* 후면 안전 펜스 */}
-      <StaticInstances instances={FENCE_POSTS}>
-        <boxGeometry args={[0.08, 1.8, 0.08]} />
-        <meshStandardMaterial color={COLORS.accent} />
-      </StaticInstances>
-      <mesh position={[0, 0.95, -2.9]}>
-        <boxGeometry args={[4.2, 1.5, 0.03]} />
-        <meshStandardMaterial color={COLORS.steel} transparent opacity={0.35} />
-      </mesh>
-      {[-2.1, 2.1].map((x) => (
-        <mesh key={x} position={[x, 0.95, -2]}>
-          <boxGeometry args={[0.03, 1.5, 1.8]} />
-          <meshStandardMaterial color={COLORS.steel} transparent opacity={0.35} />
-        </mesh>
-      ))}
+      <primitive object={model.root} />
+      <RobotArm stationId={spec.id} base={[-0.4, -1.75]} rest={REST_BACK} phase={0} weld={welds[0]} />
+      <RobotArm stationId={spec.id} base={[0.5, 1.75]} rest={REST_FRONT} phase={0.35} weld={welds[1]} />
+      <WeldEffects welds={welds} />
+      <HitBox position={[0, 0.6, 0]} size={[3, 1.2, 1.4]} />
     </group>
   )
 }

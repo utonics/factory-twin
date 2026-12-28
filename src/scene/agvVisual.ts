@@ -1,5 +1,7 @@
 import type { AgvState, CargoKind } from '../domain/types'
 import { simulation } from '../runtime'
+import { matchesAgvFilter } from '../store/filters'
+import { useFactoryStore } from '../store/useFactoryStore'
 
 export const AGV_DECK_Y = 0.42
 export const AGV_LIFT_STROKE = 0.14
@@ -12,6 +14,12 @@ export function displayedCargo(agv: AgvState): CargoKind | null {
   if (stop?.kind === 'warehouse') return 'raw'
   if (stop?.kind === 'lineOutput') return 'finished'
   return null
+}
+
+/** AGV 상태 필터에 맞지 않아 흐리게 그릴 차량인지 */
+export function isAgvDimmed(agv: AgvState): boolean {
+  const { listTab, agvFilter } = useFactoryStore.getState()
+  return listTab === 'agvs' && !matchesAgvFilter(agv.status, agvFilter)
 }
 
 /** 리프트 상승 비율(0~1) */

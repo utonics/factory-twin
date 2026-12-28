@@ -1,9 +1,22 @@
+import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
-import type { Group, Mesh, MeshStandardMaterial } from 'three'
-import type { StationSpec } from '../../domain/types'
+import { useEffect, useMemo } from 'react'
+import { Color, type MeshStandardMaterial, type Object3D } from 'three'
+import type { StationSpec, StationState } from '../../domain/types'
 import { simulation } from '../../runtime'
-import { BELT_Y, COLORS, sceneDelta } from '../theme'
+import { HitBox } from '../HitBox'
+import { instantiateModel } from '../model'
+import { sceneDelta } from '../theme'
+import { createStationScreen, drawProgress, SCREEN_DIM, SCREEN_INK } from './screen'
+
+// 모델은 blender/cnc.py가 생성한다. 움직이는 부품은 노드 이름으로 찾는다.
+const MODEL_URL = '/models/cnc.glb'
+/** 도어 한 짝이 옆으로 열리는 거리 */
+const DOOR_TRAVEL = 0.66
+/** 스핀들 하강량(공구 끝이 공작물에 닿는 깊이) */
+const CUT_STROKE = 0.17
+
+useGLTF.preload(MODEL_URL, false)
 
 /** 문 열림 정도: 사이클 시작·끝 구간에서 열리고 가공 중에는 닫힌다 */
 function doorOpenAmount(status: string, progress: number): number {
@@ -13,106 +26,87 @@ function doorOpenAmount(status: string, progress: number): number {
   return 0
 }
 
+/** 조작반 화면: 실제 설비 상태를 그린다(좌표와 G코드는 연출용) */
+function drawScreen(ctx: CanvasRenderingContext2D, st: StationState): void {
+  const running = st.status === 'processing'
+  const cut = running ? st.progress : 0
+  ctx.font = '30px monospace'
+  const rows = [
+    ['X', Math.sin(cut * 40) * 150],
+    ['Y', Math.cos(cut * 40) * 120],
+    ['Z', running ? -170 : 0],
+  ] as const
+  rows.forEach(([axis, value], i) => {
+    ctx.fillStyle = '#6fd3ff'
+    ctx.fillText(axis, 24, 112 + i * 48)
+    ctx.fillStyle = SCREEN_INK
+    ctx.fillText(value.toFixed(3).padStart(9), 60, 112 + i * 48)
+  })
+  ctx.fillStyle = SCREEN_DIM
+  ctx.font = '22px monospace'
+  ctx.fillText('G01 X Y F1200', 292, 108)
+  ctx.fillText(running ? 'M03 S8000' : 'M05', 292, 146)
+  ctx.fillText('T07', 292, 184)
+  drawProgress(ctx, 24, 262, 464, cut)
+  ctx.fillStyle = SCREEN_INK
+  ctx.font = 'bold 34px sans-serif'
+  ctx.fillText(`${Math.round(cut * 100)}%`, 24, 346)
+}
+
+function createCnc(source: Object3D) {
+  const model = instantiateModel(source, ['ScreenMat'])
+  return {
+    root: model.root,
+    dispose: model.dispose,
+    doorL: model.node('DoorL'),
+    doorR: model.node('DoorR'),
+    spindle: model.node('Spindle'),
+    tool: model.node('Tool'),
+    light: model.material<MeshStandardMaterial>('Light'),
+    screen: model.material<MeshStandardMaterial>('Screen'),
+  }
+}
+
+const LIGHT_ON = new Color('#eaf3ff')
+const LIGHT_DOWN = new Color('#ff5a48')
+
 export function CncMachine({ spec }: { spec: StationSpec }) {
-  const door = useRef<Group>(null)
-  const spindle = useRef<Group>(null)
-  const chuck = useRef<Mesh>(null)
-  const glow = useRef<MeshStandardMaterial>(null)
-  const glowDown = useRef<boolean | null>(null)
+  const { scene } = useGLTF(MODEL_URL, false)
+  const model = useMemo(() => createCnc(scene), [scene])
+  const screen = useMemo(() => createStationScreen(model.screen, 394, drawScreen), [model])
+  const spindleHome = useMemo(() => model.spindle.position.clone(), [model])
+
+  useEffect(() => () => model.dispose(), [model])
+  useEffect(() => () => screen.dispose(), [screen])
 
   useFrame((_, delta) => {
     const st = simulation.state.stations[spec.id]
     const running = st.status === 'processing'
-    const open = doorOpenAmount(st.status, st.progress)
-    if (door.current) door.current.position.y = 1.0 + open * 1.05
-    if (spindle.current) {
-      // 가공 구간에서 스핀들이 내려와 회전
-      const cut = running && st.progress > 0.12 && st.progress < 0.88 ? 1 : 0
-      const targetY = 2.0 - cut * 0.55
-      spindle.current.position.y += (targetY - spindle.current.position.y) * Math.min(1, delta * 6)
-    }
-    if (chuck.current && running) chuck.current.rotation.y += sceneDelta(delta) * 40
-    if (glow.current) {
-      const target = st.status === 'down' ? 0.2 : running ? 1.4 : 0.35
-      glow.current.emissiveIntensity += (target - glow.current.emissiveIntensity) * Math.min(1, delta * 4)
-      const down = st.status === 'down'
-      if (glowDown.current !== down) {
-        glowDown.current = down
-        glow.current.emissive.set(down ? COLORS.ng : '#7fb0ff')
-      }
-    }
+    const open = doorOpenAmount(st.status, st.progress) * DOOR_TRAVEL
+    model.doorL.position.x = -open
+    model.doorR.position.x = open
+
+    // 가공 구간에서 스핀들이 내려와 좌우로 움직이며 깎는다
+    const cutting = running && st.progress > 0.12 && st.progress < 0.88
+    const k = Math.min(1, delta * 6)
+    const targetY = spindleHome.y - (cutting ? CUT_STROKE : 0)
+    const targetX = spindleHome.x + (cutting ? Math.sin(st.progress * 40) * 0.15 : 0)
+    model.spindle.position.y += (targetY - model.spindle.position.y) * k
+    model.spindle.position.x += (targetX - model.spindle.position.x) * k
+    if (running) model.tool.rotation.y += sceneDelta(delta) * 40
+
+    const down = st.status === 'down'
+    model.light.emissive.copy(down ? LIGHT_DOWN : LIGHT_ON)
+    const intensity = down ? 1.5 : running ? 5 : 2
+    model.light.emissiveIntensity += (intensity - model.light.emissiveIntensity) * Math.min(1, delta * 4)
+
+    screen.update(delta, st)
   })
 
   return (
     <group>
-      {/* 하부 베드 */}
-      <mesh position={[0, 0.38, 0]} castShadow receiveShadow>
-        <boxGeometry args={[3, 0.76, 2.4]} />
-        <meshStandardMaterial color={COLORS.white} />
-      </mesh>
-      <mesh position={[0, 0.78, 0.95]}>
-        <boxGeometry args={[3.02, 0.06, 0.5]} />
-        <meshStandardMaterial color={COLORS.primary} />
-      </mesh>
-      {/* 후면 패널 + 내부 조명 */}
-      <mesh position={[0, 1.65, -1.15]} castShadow>
-        <boxGeometry args={[3, 1.7, 0.1]} />
-        <meshStandardMaterial color={COLORS.white} />
-      </mesh>
-      <mesh position={[0, 1.65, -1.09]}>
-        <planeGeometry args={[2.4, 1.2]} />
-        <meshStandardMaterial ref={glow} color="#dbe7ff" emissive="#7fb0ff" emissiveIntensity={0.35} />
-      </mesh>
-      {/* 측면 패널(컨베이어 위쪽만) */}
-      {[-1.45, 1.45].map((x) => (
-        <mesh key={x} position={[x, 1.75, 0]} castShadow>
-          <boxGeometry args={[0.1, 1.5, 2.4]} />
-          <meshStandardMaterial color={COLORS.white} />
-        </mesh>
-      ))}
-      {/* 지붕 */}
-      <mesh position={[0, 2.55, 0]} castShadow>
-        <boxGeometry args={[3.1, 0.12, 2.5]} />
-        <meshStandardMaterial color={COLORS.primary} />
-      </mesh>
-      {/* 스핀들 */}
-      <group ref={spindle} position={[0, 2.0, 0]}>
-        <mesh position={[0, 0.25, 0]}>
-          <boxGeometry args={[0.5, 0.5, 0.5]} />
-          <meshStandardMaterial color={COLORS.steelDark} metalness={0.5} roughness={0.4} />
-        </mesh>
-        <mesh ref={chuck} position={[0, -0.15, 0]}>
-          <cylinderGeometry args={[0.12, 0.06, 0.4, 6]} />
-          <meshStandardMaterial color={COLORS.machined} metalness={0.8} roughness={0.25} />
-        </mesh>
-      </group>
-      {/* 전면 슬라이딩 도어(유리) */}
-      <group ref={door} position={[0, 1.0, 1.2]}>
-        <mesh position={[0, 0.65, 0]}>
-          <boxGeometry args={[2.8, 1.3, 0.06]} />
-          <meshStandardMaterial color={COLORS.glass} transparent opacity={0.45} roughness={0.1} />
-        </mesh>
-        <mesh position={[0, 1.33, 0.02]}>
-          <boxGeometry args={[2.8, 0.08, 0.08]} />
-          <meshStandardMaterial color={COLORS.steelDark} />
-        </mesh>
-      </group>
-      {/* 조작반 */}
-      <group position={[1.85, 0, 0.7]}>
-        <mesh position={[0, 0.7, 0]} castShadow>
-          <boxGeometry args={[0.5, 1.4, 0.5]} />
-          <meshStandardMaterial color={COLORS.white} />
-        </mesh>
-        <mesh position={[0, 1.2, 0.26]}>
-          <planeGeometry args={[0.38, 0.28]} />
-          <meshStandardMaterial color="#0f1a33" emissive="#2f5bea" emissiveIntensity={0.6} />
-        </mesh>
-      </group>
-      {/* 작업 위치 표시 */}
-      <mesh position={[0, BELT_Y + 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.38, 0.44, 24]} />
-        <meshBasicMaterial color={COLORS.accent} />
-      </mesh>
+      <primitive object={model.root} />
+      <HitBox position={[0, 1.4, 0]} size={[3.1, 2.8, 3]} />
     </group>
   )
 }

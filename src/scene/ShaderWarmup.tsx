@@ -1,6 +1,7 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
-import { Group, InstancedMesh, Mesh, type Material } from 'three'
+import { Group, HalfFloatType, InstancedMesh, Mesh, WebGLRenderTarget, type Material } from 'three'
+import { useQualityStore } from '../store/useQualityStore'
 import { dimmableRoots } from './Dimmable'
 
 /**
@@ -14,6 +15,7 @@ export function ShaderWarmup() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
+  const quality = useQualityStore((s) => s.quality)
 
   useEffect(() => {
     // 같은 커밋의 다른 컴포넌트(흐림 그룹 등록)가 끝난 뒤 실행
@@ -36,10 +38,19 @@ export function ShaderWarmup() {
         })
       }
       // 복제 재질은 해제(dispose)하지 않는다. 해제하면 사용 횟수가 0이 되어 미리 만든 셰이더도 함께 삭제된다
-      void gl.compileAsync(warmup, camera, scene)
+      if (quality === 'basic') {
+        void gl.compileAsync(warmup, camera, scene)
+        return
+      }
+      // 고품질에서는 장면이 후처리용 버퍼에 그려지고, 셰이더 조건에 출력 버퍼의 색 공간·톤매핑이 포함된다
+      const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType })
+      const previous = gl.getRenderTarget()
+      gl.setRenderTarget(target)
+      void gl.compileAsync(warmup, camera, scene).finally(() => target.dispose())
+      gl.setRenderTarget(previous)
     }, 0)
     return () => clearTimeout(timer)
-  }, [gl, scene, camera])
+  }, [gl, scene, camera, quality])
 
   return null
 }

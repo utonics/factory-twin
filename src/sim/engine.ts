@@ -51,7 +51,7 @@ const STOP_ARRIVE = 0.02
 /** 불량 유형 발생 비중(DEFECT_TYPES 순서) */
 const DEFECT_WEIGHTS = [0.4, 0.3, 0.2, 0.1]
 
-const TRUCK_LOAD_INTERVAL = 3.5
+export const TRUCK_LOAD_INTERVAL = 3.5
 /** 출발 후 다음 트럭이 오기까지(초) */
 const TRUCK_AWAY_MIN = 60
 const TRUCK_AWAY_MAX = 180
