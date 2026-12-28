@@ -17,6 +17,9 @@ import { StackLight } from './stations/StackLight'
 
 const BELT_WIDTH = 1.0
 const BELT_TILE = 0.5
+const STATION_LIGHT: [number, number, number] = [1.3, 0, -1.15]
+/** CNC는 지붕 위에 세운다 */
+const CNC_LIGHT: [number, number, number] = [1.3, 0.95, -0.3]
 
 function createBeltTexture(): CanvasTexture {
   const canvas = document.createElement('canvas')
@@ -25,7 +28,7 @@ function createBeltTexture(): CanvasTexture {
   const ctx = canvas.getContext('2d')!
   ctx.fillStyle = COLORS.belt
   ctx.fillRect(0, 0, 64, 64)
-  ctx.fillStyle = '#4a515c'
+  ctx.fillStyle = '#33373c'
   ctx.fillRect(0, 0, 10, 64)
   const texture = new CanvasTexture(canvas)
   texture.wrapS = RepeatWrapping
@@ -79,17 +82,17 @@ function Conveyor({ line }: { line: LineSpec }) {
       </mesh>
       <mesh position={[0, BELT_Y + 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[length, BELT_WIDTH]} />
-        <meshStandardMaterial map={texture} roughness={0.9} />
+        <meshStandardMaterial map={texture} roughness={0.7} />
       </mesh>
       {[-1, 1].map((side) => (
         <mesh key={side} position={[0, BELT_Y + 0.02, side * (BELT_WIDTH / 2 + 0.05)]} castShadow>
           <boxGeometry args={[length, 0.16, 0.1]} />
-          <meshStandardMaterial color={COLORS.steel} metalness={0.4} roughness={0.5} />
+          <meshStandardMaterial color={COLORS.steel} metalness={0.9} roughness={0.38} />
         </mesh>
       ))}
       <StaticInstances instances={legs}>
         <boxGeometry args={[0.08, BELT_Y - 0.08, 0.08]} />
-        <meshStandardMaterial color={COLORS.steelDark} />
+        <meshStandardMaterial color={COLORS.steelDark} roughness={0.45} />
       </StaticInstances>
     </group>
   )
@@ -109,7 +112,7 @@ export function ProductionLine({ line }: { line: LineSpec }) {
         <Selectable key={spec.id} id={spec.id} position={[spec.x, 0, 0]}>
           <Dimmable isDimmed={() => isStationDimmed(spec.id)}>
             <StationModel spec={spec} />
-            <StackLight stationId={spec.id} position={[1.3, 0, -1.15]} />
+            <StackLight stationId={spec.id} {...(spec.kind === 'cnc' ? { position: CNC_LIGHT, mast: 0.26 } : { position: STATION_LIGHT })} />
           </Dimmable>
         </Selectable>
       ))}
@@ -131,12 +134,12 @@ export function ProductionLine({ line }: { line: LineSpec }) {
         {[-0.8, 0.8].map((z) => (
           <mesh key={z} position={[0, 1.4, z]} castShadow>
             <boxGeometry args={[0.12, 2.8, 0.12]} />
-            <meshStandardMaterial color={COLORS.primary} />
+            <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
           </mesh>
         ))}
         <mesh position={[0, 2.8, 0]} castShadow>
           <boxGeometry args={[0.2, 0.18, 1.8]} />
-          <meshStandardMaterial color={COLORS.primary} />
+          <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
         </mesh>
       </group>
     </group>

@@ -1,9 +1,10 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { Suspense, useRef } from 'react'
 import { plant, simulation } from '../runtime'
 import { useFactoryStore } from '../store/useFactoryStore'
 import { Agvs } from './Agvs'
 import { AlarmBeacons } from './AlarmBeacons'
+import { Lights, PostEffects } from './Atmosphere'
 import { CameraRig, HOME_POSITION } from './CameraRig'
 import { Cargo } from './Cargo'
 import { FactoryFloor } from './FactoryFloor'
@@ -35,29 +36,6 @@ function SimulationDriver() {
   return null
 }
 
-function Lights() {
-  return (
-    <>
-      <hemisphereLight args={['#ffffff', '#c9d3e0', 1.4]} />
-      <directionalLight
-        position={[30, 55, 25]}
-        intensity={2.2}
-        castShadow
-        shadow-mapSize={[4096, 4096]}
-        shadow-camera-left={-60}
-        shadow-camera-right={60}
-        shadow-camera-top={45}
-        shadow-camera-bottom={-45}
-        shadow-camera-near={1}
-        shadow-camera-far={140}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
-        shadow-radius={3}
-      />
-    </>
-  )
-}
-
 export function FactoryCanvas() {
   const pointerDown = useRef({ x: 0, y: 0 })
   const select = useFactoryStore((s) => s.select)
@@ -74,23 +52,27 @@ export function FactoryCanvas() {
       }}
     >
       <color attach="background" args={[COLORS.background]} />
-      <fog attach="fog" args={[COLORS.background, 110, 220]} />
+      <fog attach="fog" args={[COLORS.background, 130, 300]} />
       <SimulationDriver />
-      <Lights />
       <CameraRig />
-      <FactoryFloor />
-      <Warehouse />
-      {simulation.layout.lines.map((line) => (
-        <ProductionLine key={line.id} line={line} />
-      ))}
-      <Products />
-      <Cargo />
-      <Agvs />
-      <ShippingDock />
-      <AlarmBeacons />
-      <SelectionMarker />
-      <LabelProjector />
-      <ShaderWarmup />
+      {/* 모델·텍스처가 모두 준비된 뒤 장면을 한 번에 띄운다 */}
+      <Suspense fallback={null}>
+        <Lights />
+        <FactoryFloor />
+        <Warehouse />
+        {simulation.layout.lines.map((line) => (
+          <ProductionLine key={line.id} line={line} />
+        ))}
+        <Products />
+        <Cargo />
+        <Agvs />
+        <ShippingDock />
+        <AlarmBeacons />
+        <SelectionMarker />
+        <LabelProjector />
+        <ShaderWarmup />
+        <PostEffects />
+      </Suspense>
     </Canvas>
   )
 }

@@ -90,7 +90,7 @@ export function Warehouse() {
   return (
     <Selectable id="WH">
       <instancedMesh ref={uprights} args={[geometries.upright, undefined, parts.uprights.length]} castShadow>
-        <meshStandardMaterial color={COLORS.primary} />
+        <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
       </instancedMesh>
       <StaticInstances instances={parts.beams}>
         <boxGeometry args={[0.08, 0.12, parts.beamLength]} />

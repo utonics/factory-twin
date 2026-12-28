@@ -9,7 +9,7 @@ import { areaCamera, AREAS } from './areas'
 const HOME = areaCamera(AREAS[0])
 export const HOME_POSITION = HOME.position
 const HOME_TARGET = HOME.target
-const MIN_DISTANCE = 12
+const MIN_DISTANCE = 6
 const MAX_DISTANCE = 140
 const MARGIN = 6
 /** 조작 중 카메라가 이만큼(m) 넘게 움직여야 '직접 이동한 시점'으로 본다 */
@@ -76,7 +76,7 @@ export function CameraRig() {
       minDistance={MIN_DISTANCE}
       maxDistance={MAX_DISTANCE}
       minPolarAngle={0.25}
-      maxPolarAngle={1.2}
+      maxPolarAngle={1.4}
       enableDamping
       dampingFactor={0.12}
       screenSpacePanning={false}

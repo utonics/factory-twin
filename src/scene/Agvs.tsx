@@ -56,11 +56,11 @@ function AgvModel({ index }: { index: number }) {
           {/* 섀시 */}
           <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
             <boxGeometry args={[LENGTH, 0.3, WIDTH]} />
-            <meshStandardMaterial color={COLORS.accent} />
+            <meshStandardMaterial color={COLORS.accent} roughness={0.45} />
           </mesh>
           <mesh position={[0, 0.07, 0]}>
             <boxGeometry args={[LENGTH + 0.08, 0.1, WIDTH + 0.06]} />
-            <meshStandardMaterial color={COLORS.charcoal} />
+            <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
           </mesh>
           {/* 측면 상태 LED */}
           {[-1, 1].map((side) => (
@@ -71,17 +71,17 @@ function AgvModel({ index }: { index: number }) {
           {/* 전면 라이다 */}
           <mesh position={[LENGTH / 2 - 0.1, 0.42, 0]}>
             <cylinderGeometry args={[0.09, 0.09, 0.12, 12]} />
-            <meshStandardMaterial color={COLORS.charcoal} />
+            <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
           </mesh>
           {/* 리프트 상판 */}
           <mesh ref={deck} position={[0, AGV_DECK_Y - 0.03, 0]} castShadow>
             <boxGeometry args={[1.15, 0.06, 1.0]} />
-            <meshStandardMaterial color={COLORS.steelDark} />
+            <meshStandardMaterial color={COLORS.steelDark} roughness={0.45} />
           </mesh>
           {/* 경광등 */}
           <mesh position={[-LENGTH / 2 + 0.15, 0.45, WIDTH / 2 - 0.15]}>
             <cylinderGeometry args={[0.025, 0.025, 0.2, 6]} />
-            <meshStandardMaterial color={COLORS.charcoal} />
+            <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
           </mesh>
           <mesh ref={beacon} position={[-LENGTH / 2 + 0.15, 0.6, WIDTH / 2 - 0.15]}>
             <boxGeometry args={[0.14, 0.1, 0.06]} />

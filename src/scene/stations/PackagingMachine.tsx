@@ -27,7 +27,7 @@ export function PackagingMachine({ spec }: { spec: StationSpec }) {
     <group>
       <mesh position={[0, 0.38, 0]} castShadow receiveShadow>
         <boxGeometry args={[3, 0.76, 1.4]} />
-        <meshStandardMaterial color={COLORS.white} />
+        <meshStandardMaterial color={COLORS.white} roughness={0.45} />
       </mesh>
       {/* 프레임 기둥 */}
       {[
@@ -38,18 +38,18 @@ export function PackagingMachine({ spec }: { spec: StationSpec }) {
       ].map(([x, z]) => (
         <mesh key={`${x}:${z}`} position={[x, 1.6, z]} castShadow>
           <boxGeometry args={[0.14, 1.7, 0.14]} />
-          <meshStandardMaterial color={COLORS.primary} />
+          <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
         </mesh>
       ))}
       <mesh position={[0, 2.5, 0]} castShadow>
         <boxGeometry args={[2.9, 0.2, 1.84]} />
-        <meshStandardMaterial color={COLORS.white} />
+        <meshStandardMaterial color={COLORS.white} roughness={0.45} />
       </mesh>
       {/* 프레스 헤드 */}
       <group ref={press} position={[0, 2.15, 0]}>
         <mesh>
           <boxGeometry args={[0.95, 0.12, 0.95]} />
-          <meshStandardMaterial color={COLORS.steelDark} />
+          <meshStandardMaterial color={COLORS.steelDark} roughness={0.45} />
         </mesh>
         <mesh position={[0, 0.3, 0]}>
           <cylinderGeometry args={[0.06, 0.06, 0.6, 8]} />
@@ -61,7 +61,7 @@ export function PackagingMachine({ spec }: { spec: StationSpec }) {
         {[-0.62, 0.62].map((z) => (
           <mesh key={z} position={[0, 0, z]}>
             <boxGeometry args={[0.8, 0.05, 0.3]} />
-            <meshStandardMaterial color={COLORS.accent} />
+            <meshStandardMaterial color={COLORS.accent} roughness={0.45} />
           </mesh>
         ))}
       </group>
@@ -69,7 +69,7 @@ export function PackagingMachine({ spec }: { spec: StationSpec }) {
       <group position={[-0.4, 0, 1.6]}>
         <mesh position={[0, 0.45, 0]} castShadow>
           <boxGeometry args={[1.2, 0.9, 0.8]} />
-          <meshStandardMaterial color={COLORS.white} />
+          <meshStandardMaterial color={COLORS.white} roughness={0.45} />
         </mesh>
         <mesh position={[0, 1.1, 0]} castShadow>
           <boxGeometry args={[1.0, 0.4, 0.6]} />

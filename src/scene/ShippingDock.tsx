@@ -19,21 +19,21 @@ function TruckModel() {
       {/* 트레일러: 후면(-x)이 도크를 향함 */}
       <mesh position={[-TRUCK_LENGTH / 2 + TRAILER / 2, 1.95, 0]} castShadow receiveShadow>
         <boxGeometry args={[TRAILER, 2.7, 2.5]} />
-        <meshStandardMaterial color={COLORS.white} />
+        <meshStandardMaterial color={COLORS.white} roughness={0.45} />
       </mesh>
       <mesh position={[-TRUCK_LENGTH / 2 + TRAILER / 2, 1.3, 1.26]}>
         <boxGeometry args={[TRAILER - 0.4, 0.35, 0.02]} />
-        <meshStandardMaterial color={COLORS.primary} />
+        <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
       </mesh>
       <mesh position={[-TRUCK_LENGTH / 2 + TRAILER / 2, 0.55, 0]}>
         <boxGeometry args={[TRAILER, 0.2, 2.2]} />
-        <meshStandardMaterial color={COLORS.charcoal} />
+        <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
       </mesh>
       {/* 캡 */}
       <group position={[TRUCK_LENGTH / 2 - CAB / 2, 0, 0]}>
         <mesh position={[0, 1.55, 0]} castShadow>
           <boxGeometry args={[CAB, 2.1, 2.4]} />
-          <meshStandardMaterial color={COLORS.primary} />
+          <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
         </mesh>
         <mesh position={[CAB / 2 + 0.01, 1.95, 0]} rotation={[0, Math.PI / 2, 0]}>
           <planeGeometry args={[2.0, 0.8]} />
@@ -46,7 +46,7 @@ function TruckModel() {
       </group>
       <StaticInstances instances={WHEELS} rotation={WHEEL_ROTATION}>
         <cylinderGeometry args={[0.45, 0.45, 0.35, 16]} />
-        <meshStandardMaterial color={COLORS.charcoal} />
+        <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
       </StaticInstances>
     </group>
   )
@@ -90,20 +90,20 @@ function Dock({ dock, index }: { dock: DockSpec; index: number }) {
         {[-1.7, 1.7].map((z) => (
           <mesh key={z} position={[0, 2.1, z]} castShadow>
             <boxGeometry args={[0.35, 4.2, 0.35]} />
-            <meshStandardMaterial color={COLORS.primary} />
+            <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
           </mesh>
         ))}
         <mesh position={[0, 4.3, 0]} castShadow>
           <boxGeometry args={[0.5, 0.4, 3.75]} />
-          <meshStandardMaterial color={COLORS.primary} />
+          <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
         </mesh>
         <mesh position={[0.6, 4.7, 0]} castShadow>
           <boxGeometry args={[2.2, 0.12, 4.6]} />
-          <meshStandardMaterial color={COLORS.white} />
+          <meshStandardMaterial color={COLORS.white} roughness={0.45} />
         </mesh>
         <mesh position={[0, 0.6, 0]} receiveShadow castShadow>
           <boxGeometry args={[0.9, 1.2, 3.0]} />
-          <meshStandardMaterial color={COLORS.steel} />
+          <meshStandardMaterial color={COLORS.steel} roughness={0.45} />
         </mesh>
         <mesh position={[0.05, 3.6, -2.0]}>
           <boxGeometry args={[0.3, 0.3, 0.3]} />

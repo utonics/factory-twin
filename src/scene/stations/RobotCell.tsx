@@ -72,30 +72,30 @@ function RobotArm({ stationId, base, rest, phase, color }: ArmProps) {
     <group position={[base[0], 0, base[1]]}>
       <mesh position={[0, 0.25, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.45, 0.55, 0.5, 16]} />
-        <meshStandardMaterial color={COLORS.charcoal} />
+        <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
       </mesh>
       <group ref={yaw} position={[0, 0.5, 0]}>
         <mesh position={[0, 0.42, 0]} castShadow>
           <cylinderGeometry args={[0.36, 0.4, 0.85, 16]} />
-          <meshStandardMaterial color={color} />
+          <meshStandardMaterial color={color} roughness={0.45} />
         </mesh>
         <group ref={shoulder} position={[0, SHOULDER_HEIGHT - 0.5, 0]}>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.24, 0.24, 0.55, 16]} />
-            <meshStandardMaterial color={COLORS.charcoal} />
+            <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
           </mesh>
           <mesh position={[UPPER_ARM / 2, 0, 0]} castShadow>
             <boxGeometry args={[UPPER_ARM, 0.3, 0.32]} />
-            <meshStandardMaterial color={color} />
+            <meshStandardMaterial color={color} roughness={0.45} />
           </mesh>
           <group ref={elbow} position={[UPPER_ARM, 0, 0]}>
             <mesh rotation={[Math.PI / 2, 0, 0]}>
               <cylinderGeometry args={[0.19, 0.19, 0.42, 16]} />
-              <meshStandardMaterial color={COLORS.charcoal} />
+              <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
             </mesh>
             <mesh position={[FOREARM / 2, 0, 0]} castShadow>
               <boxGeometry args={[FOREARM, 0.22, 0.24]} />
-              <meshStandardMaterial color={color} />
+              <meshStandardMaterial color={color} roughness={0.45} />
             </mesh>
             <group ref={wrist} position={[FOREARM, 0, 0]}>
               <mesh position={[TOOL / 2, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
@@ -128,13 +128,13 @@ export function RobotCell({ spec }: { spec: StationSpec }) {
       {/* 지그 베드 */}
       <mesh position={[0, 0.38, 0]} castShadow receiveShadow>
         <boxGeometry args={[3, 0.76, 1.3]} />
-        <meshStandardMaterial color={COLORS.steel} />
+        <meshStandardMaterial color={COLORS.steel} roughness={0.45} />
       </mesh>
       {/* 클램프 */}
       {[-0.55, 0.55].map((z) => (
         <mesh key={z} position={[0, BELT_Y + 0.12, z]}>
           <boxGeometry args={[0.5, 0.24, 0.1]} />
-          <meshStandardMaterial color={COLORS.accent} />
+          <meshStandardMaterial color={COLORS.accent} roughness={0.45} />
         </mesh>
       ))}
       <RobotArm stationId={spec.id} base={[-0.4, -1.75]} rest={[-0.9, 2.6, -1.0]} phase={0} color={COLORS.accent} />
@@ -142,7 +142,7 @@ export function RobotCell({ spec }: { spec: StationSpec }) {
       {/* 후면 안전 펜스 */}
       <StaticInstances instances={FENCE_POSTS}>
         <boxGeometry args={[0.08, 1.8, 0.08]} />
-        <meshStandardMaterial color={COLORS.accent} />
+        <meshStandardMaterial color={COLORS.accent} roughness={0.45} />
       </StaticInstances>
       <mesh position={[0, 0.95, -2.9]}>
         <boxGeometry args={[4.2, 1.5, 0.03]} />

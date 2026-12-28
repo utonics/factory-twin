@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BoxGeometry, CylinderGeometry, Object3D, type BufferGeometry, type InstancedMesh } from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { ItemStage, LineSpec } from '../domain/types'
 import { simulation } from '../runtime'
 import { REJECT_BIN_OFFSET } from './stations/InspectionStation'
@@ -20,8 +21,8 @@ interface Visual {
 export function Products() {
   const visuals = useMemo<Visual[]>(
     () => [
-      { key: 'raw', stages: ['raw'], height: 0.36, color: COLORS.rawPart, geometry: new BoxGeometry(0.62, 0.36, 0.62) },
-      { key: 'machined', stages: ['machined'], height: 0.46, color: COLORS.machined, geometry: new CylinderGeometry(0.3, 0.3, 0.46, 12) },
+      { key: 'raw', stages: ['raw'], height: 0.36, color: COLORS.rawPart, geometry: new RoundedBoxGeometry(0.62, 0.36, 0.62, 3, 0.035) },
+      { key: 'machined', stages: ['machined'], height: 0.46, color: COLORS.machined, geometry: new CylinderGeometry(0.3, 0.3, 0.46, 48) },
       { key: 'welded', stages: ['welded', 'inspected'], height: 0.5, color: COLORS.welded, geometry: new CylinderGeometry(0.3, 0.34, 0.5, 6) },
       { key: 'packed', stages: ['packed'], height: 0.62, color: COLORS.cardboard, geometry: new BoxGeometry(0.78, 0.62, 0.78) },
     ],

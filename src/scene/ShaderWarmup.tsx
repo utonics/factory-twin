@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
-import { Group, InstancedMesh, Mesh, type Material } from 'three'
+import { Group, HalfFloatType, InstancedMesh, Mesh, WebGLRenderTarget, type Material } from 'three'
 import { dimmableRoots } from './Dimmable'
 
 /**
@@ -36,7 +36,12 @@ export function ShaderWarmup() {
         })
       }
       // 복제 재질은 해제(dispose)하지 않는다. 해제하면 사용 횟수가 0이 되어 미리 만든 셰이더도 함께 삭제된다
-      void gl.compileAsync(warmup, camera, scene)
+      // 실제 장면은 후처리용 버퍼에 그려지고, 셰이더 조건에 출력 버퍼의 색 공간·톤매핑이 포함된다
+      const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType })
+      const previous = gl.getRenderTarget()
+      gl.setRenderTarget(target)
+      void gl.compileAsync(warmup, camera, scene).finally(() => target.dispose())
+      gl.setRenderTarget(previous)
     }, 0)
     return () => clearTimeout(timer)
   }, [gl, scene, camera])

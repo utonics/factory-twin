@@ -1,6 +1,6 @@
-import { Line } from '@react-three/drei'
 import { useMemo } from 'react'
 import { simulation } from '../runtime'
+import { FloorPaint } from './FloorPaint'
 import { StaticInstances, type InstanceTransform } from './StaticInstances'
 import { COLORS } from './theme'
 
@@ -14,11 +14,21 @@ export function ChargingBays() {
   const lanes = useMemo(
     () =>
       charging.bays.map((bay) => [
-        [bay.x + charging.halfSpan, 0.03, charging.laneZ],
-        [bay.x + 0.9, 0.03, charging.bayZ],
-        [bay.x - 0.9, 0.03, charging.bayZ],
-        [bay.x - charging.halfSpan, 0.03, charging.laneZ],
-      ] as [number, number, number][]),
+        { x: bay.x + charging.halfSpan, z: charging.laneZ },
+        { x: bay.x + 0.9, z: charging.bayZ },
+        { x: bay.x - 0.9, z: charging.bayZ },
+        { x: bay.x - charging.halfSpan, z: charging.laneZ },
+      ]),
+    [charging],
+  )
+  const outlines = useMemo(
+    () =>
+      charging.bays.map(({ x }) => [
+        { x: x - 1.1, z: charging.bayZ - 0.8 },
+        { x: x + 1.1, z: charging.bayZ - 0.8 },
+        { x: x + 1.1, z: charging.bayZ + 0.8 },
+        { x: x - 1.1, z: charging.bayZ + 0.8 },
+      ]),
     [charging],
   )
   const cabinets = useMemo<InstanceTransform[]>(() => charging.bays.map((bay) => ({ position: [bay.x, CABINET_HEIGHT / 2, charging.bayZ + CABINET_OFFSET] })), [charging])
@@ -30,30 +40,14 @@ export function ChargingBays() {
   return (
     <group>
       {lanes.map((points, i) => (
-        <Line key={charging.bays[i].id} points={points} color={COLORS.ok} lineWidth={2} dashed dashSize={0.5} gapSize={0.35} />
+        <FloorPaint key={charging.bays[i].id} points={points} color={COLORS.ok} closed={false} opacity={0.75} />
       ))}
-      {charging.bays.map((bay) => {
-        const hx = 1.1
-        const hz = 0.8
-        const z = charging.bayZ
-        return (
-          <Line
-            key={bay.id}
-            points={[
-              [bay.x - hx, 0.03, z - hz],
-              [bay.x + hx, 0.03, z - hz],
-              [bay.x + hx, 0.03, z + hz],
-              [bay.x - hx, 0.03, z + hz],
-              [bay.x - hx, 0.03, z - hz],
-            ]}
-            color={COLORS.ok}
-            lineWidth={2}
-          />
-        )
-      })}
+      {outlines.map((points, i) => (
+        <FloorPaint key={charging.bays[i].id} points={points} color={COLORS.ok} opacity={0.75} />
+      ))}
       <StaticInstances instances={cabinets} castShadow>
         <boxGeometry args={[0.9, CABINET_HEIGHT, 0.4]} />
-        <meshStandardMaterial color={COLORS.white} />
+        <meshStandardMaterial color={COLORS.white} roughness={0.45} />
       </StaticInstances>
       <StaticInstances instances={screens}>
         <planeGeometry args={[0.45, 0.2]} />

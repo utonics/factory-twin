@@ -43,23 +43,23 @@ export function InspectionStation({ spec }: { spec: StationSpec }) {
     <group>
       <mesh position={[0, 0.38, 0]} castShadow receiveShadow>
         <boxGeometry args={[2.6, 0.76, 1.3]} />
-        <meshStandardMaterial color={COLORS.white} />
+        <meshStandardMaterial color={COLORS.white} roughness={0.45} />
       </mesh>
       {/* 게이트형 프레임 */}
       {[-0.85, 0.85].map((z) => (
         <mesh key={z} position={[0, 1.45, z]} castShadow>
           <boxGeometry args={[0.22, 1.4, 0.16]} />
-          <meshStandardMaterial color={COLORS.primary} />
+          <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
         </mesh>
       ))}
       <mesh position={[0, 2.2, 0]} castShadow>
         <boxGeometry args={[0.5, 0.22, 1.9]} />
-        <meshStandardMaterial color={COLORS.primary} />
+        <meshStandardMaterial color={COLORS.primary} roughness={0.45} />
       </mesh>
       {/* 비전 카메라 */}
       <mesh position={[0, 1.95, 0]}>
         <boxGeometry args={[0.32, 0.3, 0.32]} />
-        <meshStandardMaterial color={COLORS.charcoal} />
+        <meshStandardMaterial color={COLORS.charcoal} roughness={0.45} />
       </mesh>
       <mesh position={[0, 1.78, 0]}>
         <cylinderGeometry args={[0.09, 0.09, 0.08, 16]} />
@@ -78,13 +78,13 @@ export function InspectionStation({ spec }: { spec: StationSpec }) {
       {/* 배출 푸셔 */}
       <mesh position={[REJECT_BIN_OFFSET.x, BELT_Y + 0.2, -0.75]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.08, 0.08, 0.5, 10]} />
-        <meshStandardMaterial color={COLORS.steelDark} />
+        <meshStandardMaterial color={COLORS.steelDark} roughness={0.45} />
       </mesh>
       {/* 불량품 배출함 */}
       <group position={[REJECT_BIN_OFFSET.x, 0, REJECT_BIN_OFFSET.z]}>
         <mesh position={[0, 0.05, 0]} receiveShadow>
           <boxGeometry args={[1.1, 0.1, 1.0]} />
-          <meshStandardMaterial color={COLORS.ng} />
+          <meshStandardMaterial color={COLORS.ng} roughness={0.45} />
         </mesh>
         {[
           [0, 0.35, -0.48, 1.1, 0.6, 0.05],
@@ -94,7 +94,7 @@ export function InspectionStation({ spec }: { spec: StationSpec }) {
         ].map(([x, y, z, w, h, d]) => (
           <mesh key={`${x}:${z}`} position={[x, y, z]} castShadow>
             <boxGeometry args={[w, h, d]} />
-            <meshStandardMaterial color={COLORS.ng} />
+            <meshStandardMaterial color={COLORS.ng} roughness={0.45} />
           </mesh>
         ))}
       </group>
